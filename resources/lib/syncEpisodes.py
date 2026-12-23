@@ -6,6 +6,7 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from resources.lib import kodiUtilities, utilities
 from resources.lib.kodiUtilities import getSettingAsBool, getString
+from resources.lib.retrakapi import ReTrakError
 
 logger = logging.getLogger(__name__)
 
@@ -15,16 +16,16 @@ class SyncEpisodes:
 
     def __init__(self, sync: Any) -> None:
         self.sync = sync
+        self.unclear: List[Dict] = []
         title = "%s %s" % (getString(32045), getString(32050))
         if sync.show_notification:
             kodiUtilities.notification(title, getString(32061))  # Sync started
         sync.openProgress(title)
 
-        kodiShows = self.__kodiLoadShows()
-        if not kodiShows:
+        kodiCollected = self.__kodiLoadShows()
+        if not kodiCollected:
             logger.debug("[Episodes Sync] Kodi show list is empty, aborting sync.")
             return
-        kodiCollected, kodiWatched = kodiShows
 
         self.sync.UpdateProgress(10, line1=getString(32099), line2=getString(32100))
         logger.debug("[Episodes Sync] Getting shows from ReTrak")
@@ -33,7 +34,14 @@ class SyncEpisodes:
         retrakWatched = sync.retrakapi.getShowsWatched()
         self.sync.UpdateProgress(25, line2=getString(32103))
 
-        self.__addEpisodesToReTrakCollection(kodiCollected, retrakCollected, 37, 47)
+        for retrakShows in (retrakWatched, retrakCollected):
+            self.__useReTrakNumbers(kodiCollected, retrakShows)
+        if self.__addEpisodesToReTrakCollection(kodiCollected, retrakCollected, 37, 47):
+            # only now ReTrak tells how it numbers the new episodes
+            retrakCollected = sync.retrakapi.getShowsCollected()
+            self.__useReTrakNumbers(kodiCollected, retrakCollected)
+        kodiWatched = self.__onlyWatched(kodiCollected)
+
         self.__deleteEpisodesFromReTrakCollection(
             retrakCollected, kodiCollected, 48, 58
         )
@@ -62,18 +70,50 @@ class SyncEpisodes:
     def __isEnabled(self, setting: str) -> bool:
         return getSettingAsBool(setting) and not self.sync.IsCanceled()
 
-    @staticmethod
-    def __compare(source: Dict, target: Dict, **kwargs: Any) -> List[Dict]:
+    def __compare(self, source: Dict, target: Dict, **kwargs: Any) -> List[Dict]:
+        fallback = getSettingAsBool("scrobble_fallback")
+        unclear = utilities.MediaIndex(self.unclear)
+        shows = [s for s in source["shows"] if not unclear.find(s, fallback)]
         # compareEpisodes changes the shows it returns
         return utilities.compareEpisodes(
-            copy.deepcopy(source),
-            target,
-            getSettingAsBool("scrobble_fallback"),
-            **kwargs,
+            {"shows": copy.deepcopy(shows)}, target, fallback, **kwargs
         )["shows"]
 
-    def __kodiLoadShows(self) -> Optional[Tuple[Dict, Dict]]:
-        """Shows with all episodes, and shows with only the watched episodes"""
+    def __useReTrakNumbers(self, kodiShows: Dict, retrakShows: Dict) -> None:
+        fallback = getSettingAsBool("scrobble_fallback")
+        for show in utilities.useNumbersOf(kodiShows, retrakShows, fallback):
+            if self.sync.IsCanceled():
+                return
+            # the list does not have the episode, but the catalog may
+            try:
+                seasons = self.sync.retrakapi.getAllSeasons(show)
+            except ReTrakError as ex:
+                # by its number it could be taken for another episode
+                logger.warning("[Episodes Sync] '%s' skipped: %s" % (show["title"], ex))
+                self.unclear.append(show)
+                continue
+            catalog = dict(show, seasons=seasons)
+            utilities.useNumbersOf({"shows": [show]}, {"shows": [catalog]}, True)
+
+    @staticmethod
+    def __onlyWatched(shows: Dict) -> Dict:
+        return {
+            "shows": [
+                dict(
+                    show,
+                    seasons=[
+                        {
+                            "number": season["number"],
+                            "episodes": [e for e in season["episodes"] if e["watched"]],
+                        }
+                        for season in show["seasons"]
+                    ],
+                )
+                for show in shows["shows"]
+            ]
+        }
+
+    def __kodiLoadShows(self) -> Optional[Dict]:
         self.sync.UpdateProgress(1, line1=getString(32094), line2=getString(32095))
 
         logger.debug("[Episodes Sync] Getting show data from Kodi")
@@ -91,7 +131,6 @@ class SyncEpisodes:
         tvshows = kodiUtilities.kodiRpcToReTrakMediaObjects(data)
         self.sync.UpdateProgress(2, line2=getString(32096))
         collected: Dict = {"shows": []}
-        watched: Dict = {"shows": []}
         for i, tvshow in enumerate(tvshows, 1):
             if self.sync.IsCanceled():
                 return None
@@ -140,33 +179,22 @@ class SyncEpisodes:
             }
             seasons = kodiUtilities.kodiRpcToReTrakMediaObjects(data)
             collected["shows"].append(dict(show, seasons=seasons))
-            watched["shows"].append(
-                dict(
-                    show,
-                    seasons=[
-                        {
-                            "number": season["number"],
-                            "episodes": [e for e in season["episodes"] if e["watched"]],
-                        }
-                        for season in seasons
-                    ],
-                )
-            )
 
         self.sync.UpdateProgress(10, line2=getString(32098))
-        return collected, watched
+        return collected
 
     def __addEpisodesToReTrakCollection(
         self, kodiShows: Dict, retrakShows: Dict, start: int, end: int
-    ) -> None:
+    ) -> bool:
+        """Returns whether anything was sent"""
         if not self.__isEnabled("add_episodes_to_retrak"):
-            return
+            return False
         shows = self.__compare(kodiShows, retrakShows)
         if not shows:
             self.sync.UpdateProgress(
                 end, line1=getString(32068), line2=getString(32104)
             )
-            return
+            return False
 
         self.__log("added to the ReTrak collection", shows)
         self.sync.UpdateProgress(
@@ -178,6 +206,7 @@ class SyncEpisodes:
             self.sync.UpdateProgress(
                 end, line2=getString(32105) % utilities.countEpisodes(shows)
             )
+        return True
 
     def __deleteEpisodesFromReTrakCollection(
         self, retrakShows: Dict, kodiShows: Dict, start: int, end: int
@@ -258,8 +287,10 @@ class SyncEpisodes:
         if not self.__isEnabled("retrak_episode_playback"):
             return
         self.sync.UpdateProgress(start, line1=getString(1485), line2=getString(32119))
+        retrakShows = self.sync.retrakapi.getEpisodePlaybackProgress()
+        self.__useReTrakNumbers(kodiShows, retrakShows)
         shows = self.__compare(
-            self.sync.retrakapi.getEpisodePlaybackProgress(),
+            retrakShows,
             kodiShows,
             restrict=True,
             playback=True,
@@ -320,6 +351,7 @@ class SyncEpisodes:
         if not self.__isEnabled("retrak_sync_ratings"):
             return
         retrakShows = self.sync.retrakapi.getEpisodesRated()
+        self.__useReTrakNumbers(kodiShows, retrakShows)
 
         shows = self.__compare(kodiShows, retrakShows, rating=True)
         if shows:

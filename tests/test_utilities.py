@@ -2,6 +2,9 @@
 #
 
 import json
+
+import pytest
+
 from resources.lib import utilities
 
 
@@ -627,3 +630,66 @@ def test_createError():
         error_msg = utilities.createError(e)
         assert "ValueError" in error_msg
         assert "test error" in error_msg
+
+
+def renumber(kodi, retrak):
+    """Both are lists of (season, number, id). Returns {id: (season, number)}"""
+
+    def shows(episodes):
+        seasons = {}
+        for season, number, tvdb in episodes:
+            ids = {"tvdb": tvdb} if tvdb else {}
+            seasons.setdefault(season, []).append({"number": number, "ids": ids})
+        return {
+            "shows": [
+                {
+                    "title": "S",
+                    "ids": {"tmdb": 7},
+                    "seasons": [
+                        {"number": number, "episodes": episodes}
+                        for number, episodes in seasons.items()
+                    ],
+                }
+            ]
+        }
+
+    result = shows(kodi)
+    utilities.useNumbersOf(result, shows(retrak), False)
+    return sorted(
+        (e["ids"].get("tvdb"), season["number"], e["number"])
+        for season in result["shows"][0]["seasons"]
+        for e in season["episodes"]
+    )
+
+
+@pytest.mark.parametrize(
+    "kodi, retrak, expected",
+    [
+        # same order, and an episode only Kodi has
+        ([(1, 1, "a"), (1, 2, "b")], [(1, 1, "a")], [("a", 1, 1), ("b", 1, 2)]),
+        # swapped, ids of another type
+        ([(1, 1, "a"), (1, 2, "b")], [(1, 2, "a"), (1, 1, 5)], [("a", 1, 2), ("b", 1, 1)]),
+        # another season
+        ([(1, 14, "a")], [(2, 1, "a")], [("a", 2, 1)]),
+        # c is unknown, and its number is taken by a chain of others
+        (
+            [(1, 1, "a"), (1, 2, "b"), (1, 3, "c")],
+            [(1, 2, "a"), (1, 3, "b")],
+            [("a", 1, 2), ("b", 1, 3), ("c", 1, 1)],
+        ),
+        # two files of one episode
+        ([(1, 1, "a"), (1, 1, "a")], [(1, 4, "a")], [("a", 1, 4), ("a", 1, 4)]),
+        # two files of an unknown episode
+        (
+            [(1, 1, "a"), (1, 2, "u"), (1, 2, "u")],
+            [(1, 2, "a")],
+            [("a", 1, 2), ("u", 1, 1), ("u", 1, 1)],
+        ),
+        # one id for two episodes
+        ([(1, 1, "a"), (1, 2, "a")], [(1, 1, "a")], [("a", 1, 1), ("a", 1, 2)]),
+        # a server that does not send ids
+        ([(1, 1, "a")], [(1, 2, None)], [("a", 1, 1)]),
+    ],
+)  # fmt: skip
+def test_useNumbersOf(kodi, retrak, expected):
+    assert renumber(kodi, retrak) == expected

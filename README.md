@@ -35,7 +35,7 @@ Automatically scrobble all TV episodes and movies you are watching to ReTrak! Ke
 
 This plugin will scrobble local media and most remote streaming content. Local media should be played in Kodi library mode. ReTrak identifies movies and TV shows by the IDs in their metadata, and falls back to the title and year when no usable ID is available.
 
-[TMDb](https://themoviedb.org) is the recommended scraper for both movies and TV shows. Watched status, ratings, and the watchlist need a TMDb ID, a TVDb or IMDb ID of something already in your ReTrak library, or a title that matches exactly. Scrobbling works with any TVDb or IMDb ID that ReTrak already knows.
+[TMDb](https://themoviedb.org) is the recommended scraper for both movies and TV shows. Watched status, ratings, and the watchlist need a TMDb ID, a TVDb or IMDb ID of something already in your ReTrak library, or a title that matches exactly. Scrobbling works with any TVDb or IMDb ID that ReTrak already knows. If your library orders episodes differently than TMDb (DVD or absolute order), they are matched correctly only when they have TMDb episode IDs.
 
 ---
 

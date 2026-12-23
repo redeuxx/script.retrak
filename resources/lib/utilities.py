@@ -362,6 +362,84 @@ def compareShows(
     return result
 
 
+def useNumbersOf(shows: Dict, others: Dict, matchByTitleAndYear: bool) -> List[Dict]:
+    """Number the episodes in shows like the same ones, by their ids, in others.
+
+    Kodi can use another order (DVD, absolute) than ReTrak, and everything else
+    compares episodes by their number. Returns the shows that still have an episode
+    with the number, but not the id, of one in others.
+    """
+    unclear = []
+    index = MediaIndex(others["shows"])
+    for show in shows["shows"]:
+        other = index.find(show, matchByTitleAndYear)
+        if not other:
+            continue
+        numbers = {}
+        taken = {}
+        for season in other["seasons"]:
+            for episode in season["episodes"]:
+                slot = (season["number"], episode["number"])
+                taken[slot] = episode
+                numbers.update({key: slot for key in __episodeKeys(episode)})
+        freed: Dict[Tuple[int, int], Tuple[int, int]] = {}
+        placed, unknown = [], []
+        for season in show["seasons"]:
+            for episode in season["episodes"]:
+                slot = (season["number"], episode["number"])
+                keys = __episodeKeys(episode)
+                new = next((numbers[k] for k in keys if k in numbers), None)
+                # different episodes can wrongly have the same id
+                if new and freed.get(new, slot) == slot:
+                    freed[new] = slot
+                    placed.append((new, episode))
+                else:
+                    unknown.append((slot, episode))
+        inOrder = all(new == old for new, old in freed.items())
+
+        # An episode ReTrak does not list keeps its number. If that now belongs
+        # to another one, it gets the number which became free instead.
+        moved: Dict[Tuple[int, int], Tuple[int, int]] = {}
+        for old, episode in unknown:
+            if old not in moved:
+                slot = old
+                while slot in freed:
+                    slot = freed.pop(slot)
+                moved[old] = slot
+            placed.append((moved[old], episode))
+
+        if any(
+            slot in taken and isOtherEpisode(episode, taken[slot])
+            for slot, episode in placed
+        ):
+            unclear.append(show)
+        if inOrder:
+            continue
+
+        seasons: Dict[int, List[Dict]] = {}
+        for (season_number, number), episode in placed:
+            seasons.setdefault(season_number, []).append(
+                dict(episode, season=season_number, number=number)
+            )
+        show["seasons"] = [
+            {"number": number, "episodes": episodes}
+            for number, episodes in sorted(seasons.items())
+        ]
+    return unclear
+
+
+def isOtherEpisode(episode: Dict, other: Dict) -> bool:
+    """Whether both have an id of the same type, and none of these are equal"""
+    ids, otherIds = dict(__episodeKeys(episode)), dict(__episodeKeys(other))
+    shared = ids.keys() & otherIds.keys()
+    return bool(shared) and all(ids[key] != otherIds[key] for key in shared)
+
+
+def __episodeKeys(episode: Dict) -> List[Tuple[str, str]]:
+    ids = episode.get("ids") or {}
+    return [(key, str(ids[key])) for key in ("tmdb", "tvdb", "imdb") if ids.get(key)]
+
+
 # always return shows_col1 if you have enrich it, but don't return shows_col2
 def compareEpisodes(
     shows_col1: Dict,

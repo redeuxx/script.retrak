@@ -22,7 +22,7 @@ from resources.lib.kodiUtilities import (
     notification,
     setSetting,
 )
-from resources.lib.utilities import MediaIndex
+from resources.lib.utilities import MediaIndex, isOtherEpisode, useNumbersOf
 
 __addon__ = xbmcaddon.Addon("script.retrak")
 __addonversion__ = __addon__.getAddonInfo("version")
@@ -458,7 +458,7 @@ class ReTrakAPI:
 
     def _loadCollectedIds(self) -> None:
         """Learn the catalog ids of all collected movies with a few requests,
-        single lookups are limited to 30 per minute"""
+        the server limits the single lookups per minute"""
         for entry in self._getPages("/collection", "movie"):
             item = entry.get("item") or {}
             if item.get("tmdb_id"):
@@ -532,6 +532,35 @@ class ReTrakAPI:
             body["watched_at"] = watched_at
         self.request("POST", "/history", body)
 
+    def getAllSeasons(self, show: Dict) -> List[Dict]:
+        """All seasons of a show in the catalog, [] when it is not found"""
+        try:
+            show_id = self._lookup("show", show)["item_id"]
+            seasons = self._getList("/shows/%d/seasons" % show_id)
+        except ReTrakError as ex:
+            if ex.status != 404:
+                raise
+            return []
+        return [
+            {
+                "number": season["number"],
+                "episodes": list(self._getSeason(show_id, season["number"]).values()),
+            }
+            for season in seasons
+        ]
+
+    def _inAnotherOrder(self, show_id: int, show: Dict) -> bool:
+        for season in show["seasons"]:
+            items = self._getSeason(show_id, int(season["number"]))
+            for episode in season["episodes"]:
+                item = items.get(int(episode["number"]))
+                if item:
+                    if isOtherEpisode(episode, item):
+                        return True
+                elif "tmdb" in cleanIds(episode.get("ids")):
+                    return True
+        return False
+
     def _eachEpisode(self, shows: List[Dict]) -> Any:
         """Yield show, episode and catalog item for all episodes that are found"""
         for show in shows:
@@ -542,6 +571,16 @@ class ReTrakAPI:
                     raise
                 logger.debug("Show skipped: %s" % ex)
                 continue
+            if self._inAnotherOrder(show_id, show):
+                try:
+                    seasons = self.getAllSeasons(show)
+                except ReTrakError as ex:
+                    # by its number an episode could be taken for another one
+                    logger.warning("'%s' skipped: %s" % (show.get("title"), ex))
+                    continue
+                show = dict(show)
+                catalog = dict(show, seasons=seasons)
+                useNumbersOf({"shows": [show]}, {"shows": [catalog]}, True)
             for season in show["seasons"]:
                 items = self._getSeason(show_id, int(season["number"]))
                 for episode in season["episodes"]:
@@ -750,7 +789,7 @@ class ReTrakAPI:
                     item["season_number"],
                     {
                         "number": item["number"],
-                        "ids": {},
+                        "ids": cleanIds({"tmdb": item.get("tmdb_id")}),
                         "rating": entry["rating"],
                     },
                 )
@@ -794,7 +833,7 @@ class ReTrakAPI:
         item["ids"] = cleanIds(media.get("ids"))
         return item
 
-    def _collectionBody(self, media: Dict) -> Dict:
+    def _collectionBody(self, media: Dict, episodeIds: bool = True) -> Dict:
         shows = []
         for show in media.get("shows", []):
             item = self._collectionItem(show)
@@ -808,6 +847,10 @@ class ReTrakAPI:
             # without episodes the server would apply the request to the show itself
             if any(season["episodes"] for season in item["seasons"]):
                 shows.append(item)
+            if not episodeIds:
+                for season in item["seasons"]:
+                    for episode in season["episodes"]:
+                        del episode["ids"]
         return {
             "movies": [self._collectionItem(m) for m in media.get("movies", [])],
             "shows": shows,
@@ -820,6 +863,7 @@ class ReTrakAPI:
         logger.debug("Collection response: %s" % response)
 
     def removeFromCollection(self, media: Dict) -> None:
-        self.request(
-            "POST", "/sync/collection/remove", self._collectionBody(media), timeout=120
-        )
+        # The numbers are those of the server, while an id can belong to more than
+        # one episode there.
+        body = self._collectionBody(media, episodeIds=False)
+        self.request("POST", "/sync/collection/remove", body, timeout=120)

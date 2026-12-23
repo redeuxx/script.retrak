@@ -111,6 +111,8 @@ def settings(monkeypatch, server):
         32063: "%i", 32085: "%i", 32064: "%i", 32087: "%i", 32065: "%i", 32090: "%i",
         32076: "%i", 32092: "%i", 32067: "%i", 32105: "%i", 32111: "%i", 32112: "%i",
         32070: "%i", 32072: "%i", 32109: "%i", 32115: "%i %s",
+        32130: "%i of %i", 32131: "%i", 32174: "%i of %i", 32175: "%i", 32182: "%i",
+        32177: "%i of %i", 32178: "%i",
     }.get  # fmt: skip
     monkeypatch.setattr(kodiUtilities, "__addon__", addon)
     return values
@@ -425,6 +427,168 @@ def test_sync_episodes(api, server, settings, kodi):
     assert server.sent("POST", "/history") == [{"item_type": "episode", "item_id": 702}]
     updates = [p for m, p in kodi["calls"] if m == "VideoLibrary.SetEpisodeDetails"]
     assert [(u["episodeid"], u["playcount"]) for u in updates] == [(51, 3)]
+
+
+@pytest.fixture
+def ordered(api, server, settings, kodi):
+    """A show with the TMDB episode ids 801 and 802 in season 1, and 803 in
+    season 2. Returns a function to run a sync with (number, id, playcount) of
+    the episodes in Kodi, all in season 1, and the ids of the collected ones."""
+    slots = {801: (1, 1), 802: (1, 2), 803: (2, 1)}
+    settings.update(retrak_episode_playcount="true", kodi_episode_playcount="true")
+    kodi["VideoLibrary.GetTVShows"] = lambda request: {
+        "tvshows": [
+            {"tvshowid": 5, "label": "S", "title": "S", "year": 2001,
+             "uniqueid": {"tmdb": "7"}, "userrating": 0}
+        ]
+    }  # fmt: skip
+    show = {"title": "S", "year": 2001, "ids": {"tmdb": 7}}
+    date = "2020-01-01T00:00:00Z"
+    server.routes.update(
+        {
+            ("GET", "/api/shows/tmdb/7"): {"id": 70, "title": "S", "tmdb_id": 7},
+            ("GET", "/api/shows/70/seasons"): [{"number": 1}, {"number": 2}],
+            ("POST", "/api/sync/collection"): {},
+            ("POST", "/api/sync/collection/remove"): {},
+            ("POST", "/api/history"): (201, {}),
+        }
+    )
+
+    def listed(tmdbs, **state):
+        seasons = {}
+        for tmdb in tmdbs:
+            season, number = slots[tmdb]
+            episode = dict(state, number=number, ids={"tmdb": tmdb})
+            seasons.setdefault(season, []).append(episode)
+        seasons = [{"number": n, "episodes": e} for n, e in seasons.items()]
+        return [{"show": show, "seasons": seasons}] if seasons else []
+
+    def run(episodes, *collected, watched=()):
+        server.requests.clear()
+        kodi["calls"].clear()
+        api._seasons.clear()
+        kodi["VideoLibrary.GetEpisodes"] = lambda request: {
+            "episodes": [
+                {"episodeid": 50 + number, "label": "E", "season": 1, "episode": number,
+                 "playcount": plays, "uniqueid": {"tmdb": str(tmdb)}, "file": "/s/1",
+                 "lastplayed": "", "dateadded": "2020-01-01 10:00:00", "runtime": 60,
+                 "userrating": 0}
+                for number, tmdb, plays in episodes
+            ]
+        }  # fmt: skip
+        lists = [(200, listed(ids, collected_at=date)) for ids in collected]
+        server.routes["GET", "/api/sync/collection/shows"] = lists
+        server.routes["GET", "/api/sync/watched/shows"] = listed(
+            watched, plays=1, last_watched_at=date
+        )
+        for season in (1, 2):
+            server.routes["GET", "/api/shows/70/seasons/%d/episodes" % season] = [
+                {"id": tmdb, "number": n, "tmdb_id": tmdb, "watched": tmdb in watched}
+                for tmdb, (s, n) in slots.items()
+                if s == season
+            ]
+        run_sync(api, "episodes")
+        updates = [p for m, p in kodi["calls"] if m == "VideoLibrary.SetEpisodeDetails"]
+        return {
+            "added": server.sent("POST", "/sync/collection"),
+            "removed": server.sent("POST", "/sync/collection/remove"),
+            "plays": [body["item_id"] for body in server.sent("POST", "/history")],
+            "kodi": [update["episodeid"] for update in updates],
+        }
+
+    return run
+
+
+SWAPPED = [(1, 802, 1), (2, 801, 0)]
+
+
+def test_another_order_is_not_removed_and_added_again(ordered, settings):
+    settings.update(add_episodes_to_retrak="true", clean_retrak_episodes="true")
+    # the list is complete after the upload
+    result = ordered(SWAPPED, [801], [801, 802])
+    (added,) = result["added"]
+    (episode,) = added["shows"][0]["seasons"][0]["episodes"]
+    assert episode["ids"] == {"tmdb": 802}
+    assert (result["removed"], result["plays"]) == ([], [802])
+
+    result = ordered(SWAPPED, [801, 802], watched=[802])
+    assert result == {"added": [], "removed": [], "plays": [], "kodi": []}
+
+
+def test_another_order_without_collection(ordered):
+    """ReTrak lists nothing yet, only its catalog tells the order"""
+    assert ordered(SWAPPED, [])["plays"] == [802]
+    result = ordered(SWAPPED, [], watched=[802])
+    assert (result["plays"], result["kodi"]) == ([], [])
+
+
+def test_absolute_order(ordered):
+    assert ordered([(3, 803, 1)], [])["plays"] == [803]
+
+
+def test_same_number_of_another_episode(ordered, settings):
+    settings.update(add_episodes_to_retrak="true", clean_retrak_episodes="true")
+    result = ordered([(1, 802, 0)], [801], [801, 802], watched=[801])
+    (added,) = result["added"]
+    (episode,) = added["shows"][0]["seasons"][0]["episodes"]
+    assert (episode["number"], episode["ids"]) == (2, {"tmdb": 802})
+    # an id may belong to several episodes, so only the number is sent
+    (removed,) = result["removed"]
+    assert removed["shows"][0]["seasons"] == [
+        {"number": 1, "episodes": [{"number": 1, "collected_at": mock.ANY}]}
+    ]
+    assert result["kodi"] == []
+
+
+def test_unavailable_catalog_skips_only_the_show(ordered, server, settings, waits):
+    settings.update(add_episodes_to_retrak="true", clean_retrak_episodes="true")
+    result = ordered([(1, 802, 1), (2, 801, 0)], [801], watched=[801])
+    assert result["added"]
+    server.routes["GET", "/api/shows/70/seasons"] = (503, {})
+    result = ordered([(1, 802, 1)], [801], watched=[801])
+    assert result == {"added": [], "removed": [], "plays": [], "kodi": []}
+
+
+def test_unavailable_catalog_does_not_stop_the_other_plays(api, server, waits):
+    def show(tmdb, episode):
+        seasons = [{"number": 1, "episodes": [{"number": 1, "ids": {"tmdb": episode}}]}]
+        return {"title": "S", "ids": {"tmdb": tmdb}, "seasons": seasons}
+
+    for tmdb in (7, 8):
+        server.routes["GET", "/api/shows/tmdb/%d" % tmdb] = {"id": tmdb * 10}
+        server.routes["GET", "/api/shows/%d/seasons/1/episodes" % (tmdb * 10)] = [
+            {"id": tmdb * 100, "number": 1, "tmdb_id": tmdb * 100, "watched": False}
+        ]
+    server.routes["GET", "/api/shows/70/seasons"] = (503, {})
+    server.routes["POST", "/api/history"] = (201, {})
+    assert api.addShowsToHistory([show(7, 999), show(8, 800)]) == 1
+    assert [body["item_id"] for body in server.sent("POST", "/history")] == [800]
+
+
+def test_rating_and_resume_point_of_another_order(ordered, server, settings, kodi):
+    settings.update(retrak_sync_ratings="true", retrak_episode_playback="true")
+    settings["retrak_episode_playcount"] = "false"
+    show = {"title": "S", "year": 2001, "ids": {"tmdb": 7}}
+    server.routes["GET", "/api/shows/70"] = {"id": 70, "title": "S", "tmdb_id": 7}
+    server.routes["GET", "/api/sync/playback/episodes"] = [
+        {"show": show, "progress": 50,
+         "episode": {"season": 1, "number": 2, "ids": {"tmdb": 802}}}
+    ]  # fmt: skip
+    server.routes["GET", "/api/ratings"] = [
+        {"rating": 9, "item": {"tmdb_id": 802, "title": "b", "show_id": 70,
+                               "season_number": 1, "number": 2}}
+    ]  # fmt: skip
+    ordered(SWAPPED, [])
+    updates = [p for m, p in kodi["calls"] if m == "VideoLibrary.SetEpisodeDetails"]
+    assert [u["episodeid"] for u in updates] == [51, 51]
+    assert updates[0]["resume"]["position"] == 30
+    assert updates[1]["userrating"] == 9
+
+
+def test_outdated_id_keeps_its_number(ordered, settings):
+    settings.update(add_episodes_to_retrak="true", clean_retrak_episodes="true")
+    result = ordered([(1, 999, 1)], [801])
+    assert result == {"added": [], "removed": [], "plays": [801], "kodi": []}
 
 
 def test_disabled_sync_does_not_close_a_missing_dialog(api, monkeypatch):
