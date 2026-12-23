@@ -1,0 +1,27 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - v*
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Build the add-on zip and create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! grep -q "<addon id=\"script.retrak\".* version=\"${GITHUB_REF_NAME#v}\"" addon.xml; then
+            echo "The version in addon.xml does not match the tag $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          zip="script.retrak-${GITHUB_REF_NAME#v}.zip"
+          git archive --format=zip --prefix=script.retrak/ -o "$zip" HEAD
+          gh release create "$GITHUB_REF_NAME" "$zip" --title "Release $GITHUB_REF_NAME" --generate-notes
