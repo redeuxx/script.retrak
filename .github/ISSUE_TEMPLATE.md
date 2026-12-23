@@ -1,4 +1,4 @@
-<!--- Please read https://github.com/trakt/script.trakt#i-found-something-that-doesnt-work before creating an issue -->
+<!--- Please search the existing issues at https://github.com/redeuxx/script.retrak/issues before creating a new one -->
 
 <!--- Provide a general summary of the issue in the Title above -->
 

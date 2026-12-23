@@ -33,9 +33,9 @@ Automatically scrobble all TV episodes and movies you are watching to ReTrak! Ke
 
 ### What can be scrobbled?
 
-This plugin will scrobble local media and most remote streaming content. Local media should be played in Kodi library mode. ReTrak will attempt to identify the media through different third party IDs available from the metadata. TV shows are identified by TVDb ID or IMDb ID. Movies are identified by TMDb ID or IMDb ID. 
+This plugin will scrobble local media and most remote streaming content. Local media should be played in Kodi library mode. ReTrak identifies movies and TV shows by the IDs in their metadata, and falls back to the title and year when no usable ID is available.
 
-The best supported and recommended configuration is to use [TVDb](https://thetvdb.com/) (for TV shows) and [TMDb](https://themoviedb.org) (for movies) as your scrapers.
+[TMDb](https://themoviedb.org) is the recommended scraper for both movies and TV shows. Watched status, ratings, and the watchlist need a TMDb ID, a TVDb or IMDb ID of something already in your ReTrak library, or a title that matches exactly. Scrobbling works with any TVDb or IMDb ID that ReTrak already knows.
 
 ---
 
@@ -51,6 +51,19 @@ If you are not a developer, you should install this add-on from a repository. If
 6. Select *ReTrak* and go to **Configure**.
 7. Under **General settings**:
    - Set your **ReTrak URL** (defaults to `https://retrak.tv`).
-   - Enter your personal **ReTrak API Key** (typically starting with `dnt_`).
+   - Enter your personal **ReTrak API Key** (typically starting with `dnt_`). The server only accepts API keys from accounts with the Supporter role.
 8. Select **OK** to save your settings.
 9. Watch something and see it show up on your ReTrak dashboard!
+
+---
+
+### Development
+
+```sh
+pip install pytest mock python-dateutil ruff==0.17.8
+pytest
+ruff check .
+ruff format --check .
+```
+
+This add-on is a fork and is licensed under the [GNU GPL v2](LICENSE).
