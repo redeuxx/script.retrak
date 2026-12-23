@@ -1,5 +1,3 @@
-<!--- Please search the existing issues at https://github.com/redeuxx/script.retrak/issues before creating a new one -->
-
 <!--- Provide a general summary of the issue in the Title above -->
 
 ## Expected Behavior
