@@ -37,7 +37,7 @@ msgstr ""
 
 msgctxt "#32004"
 msgid "Rating"
-msgstr ""
+msgstr "التقييم"
 
 msgctxt "#32005"
 msgid "Rate Movie after watching"
@@ -140,7 +140,7 @@ msgstr ""
 
 msgctxt "#32033"
 msgid "Fair"
-msgstr ""
+msgstr ":عادل"
 
 msgctxt "#32034"
 msgid "Good"

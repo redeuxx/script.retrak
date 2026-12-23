@@ -27,7 +27,7 @@ msgstr ""
 # General Settings
 msgctxt "#32000"
 msgid "General"
-msgstr ""
+msgstr "General"
 
 # empty strings from id 32001 to 32002
 msgctxt "#32003"
@@ -36,7 +36,7 @@ msgstr ""
 
 msgctxt "#32004"
 msgid "Rating"
-msgstr ""
+msgstr "Valoración"
 
 msgctxt "#32005"
 msgid "Rate Movie after watching"
@@ -106,7 +106,7 @@ msgstr ""
 
 msgctxt "#32024"
 msgid "Error"
-msgstr ""
+msgstr "Error"
 
 # empty string with id 32025
 msgctxt "#32026"
@@ -139,7 +139,7 @@ msgstr ""
 
 msgctxt "#32033"
 msgid "Fair"
-msgstr ""
+msgstr "Bueno"
 
 msgctxt "#32034"
 msgid "Good"
@@ -191,7 +191,7 @@ msgstr ""
 
 msgctxt "#32046"
 msgid "Movies"
-msgstr ""
+msgstr "Películas"
 
 msgctxt "#32047"
 msgid "Add new movies to Trakt collection"
@@ -223,7 +223,7 @@ msgstr ""
 
 msgctxt "#32054"
 msgid "Service"
-msgstr ""
+msgstr "Servicio"
 
 msgctxt "#32055"
 msgid "Sync collection on library update or cleaning"
@@ -635,7 +635,7 @@ msgstr ""
 
 msgctxt "#32163"
 msgid "User"
-msgstr ""
+msgstr "Usuarios"
 
 msgctxt "#32164"
 msgid "Fallback to Title/Year matching if necessary"
