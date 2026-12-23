@@ -41,7 +41,7 @@ class KodiLogHandler(logging.StreamHandler):
             logging.DEBUG: xbmc.LOGDEBUG,
             logging.NOTSET: xbmc.LOGNONE,
         }
-        if getSettingAsBool('debug'):
+        if record.levelno >= logging.WARNING or getSettingAsBool('debug'):
             xbmc.log(self.format(record), levels[record.levelno])
 
     def flush(self) -> None:

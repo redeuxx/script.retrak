@@ -185,11 +185,6 @@ def test_guessBestReTrakId_Tvdb():
     assert utilities.guessBestReTrakId("4346770", "show")[0] == {"tvdb": "4346770"}
 
 
-def test_best_id_trakt():
-    data = load_params_from_json("tests/fixtures/shows.json")
-    assert utilities.best_id(data[1]["show"]["ids"], "show") == (1395, "trakt")
-
-
 def test_checkExcludePath_Path_Excluded():
     assert utilities.checkExcludePath("C:/excludes/", True, "C:/excludes/video.mkv", 2)
 
@@ -499,60 +494,60 @@ def test_compareEpisodes_not_matchByTitleAndYear_local_episode_added():
     assert utilities.compareEpisodes(data1, data2, False) == fixture
 
 
-def test_findMediaObject_not_matchByTitleAndYear_should_not_match():
+def test_MediaIndex_not_matchByTitleAndYear_should_not_match():
     data1 = load_params_from_json("tests/fixtures/movies_local_blind.json")
     data2 = load_params_from_json("tests/fixtures/movies_remote_blind_no_match.json")
 
-    assert utilities.findMediaObject(data1, data2, False) is None
+    assert utilities.MediaIndex(data2).find(data1, False) is None
 
 
-def test_findMediaObject_not_matchByTitleAndYear_should_match():
+def test_MediaIndex_not_matchByTitleAndYear_should_match():
     data1 = load_params_from_json("tests/fixtures/movies_local_blind.json")
     data2 = load_params_from_json("tests/fixtures/movies_remote_blind_match.json")
 
-    assert utilities.findMediaObject(data1, data2, False) == data1
+    assert utilities.MediaIndex(data2).find(data1, False) == data1
 
 
-def test_findMediaObject_not_matchByTitleAndYear_add_collection():
+def test_MediaIndex_not_matchByTitleAndYear_add_collection():
     data1 = load_params_from_json("tests/fixtures/movies_local_chaos.json")
     data2 = []
 
-    assert utilities.findMediaObject(data1, data2, False) is None
+    assert utilities.MediaIndex(data2).find(data1, False) is None
 
 
-def test_findMediaObject_not_matchByTitleAndYear_add_collection_same_year_title_movie_in_collection():
+def test_MediaIndex_not_matchByTitleAndYear_add_collection_same_year_title_movie_in_collection():
     data1 = load_params_from_json("tests/fixtures/movies_local_chaos.json")
     data2 = load_params_from_json("tests/fixtures/movies_remote_chaos_match.json")
 
-    assert utilities.findMediaObject(data1, data2, False) is None
+    assert utilities.MediaIndex(data2).find(data1, False) is None
 
 
-def test_findMediaObject_matchByTitleAndYear_should_not_match():
+def test_MediaIndex_matchByTitleAndYear_should_not_match():
     data1 = load_params_from_json("tests/fixtures/movies_local_blind.json")
     data2 = load_params_from_json("tests/fixtures/movies_remote_blind_no_match.json")
 
-    assert utilities.findMediaObject(data1, data2, True) is None
+    assert utilities.MediaIndex(data2).find(data1, True) is None
 
 
-def test_findMediaObject_matchByTitleAndYear_should_match():
+def test_MediaIndex_matchByTitleAndYear_should_match():
     data1 = load_params_from_json("tests/fixtures/movies_local_blind.json")
     data2 = load_params_from_json("tests/fixtures/movies_remote_blind_match.json")
 
-    assert utilities.findMediaObject(data1, data2, True) == data1
+    assert utilities.MediaIndex(data2).find(data1, True) == data1
 
 
-def test_findMediaObject_matchByTitleAndYear_add_collection():
+def test_MediaIndex_matchByTitleAndYear_add_collection():
     data1 = load_params_from_json("tests/fixtures/movies_local_chaos.json")
     data2 = []
 
-    assert utilities.findMediaObject(data1, data2, True) is None
+    assert utilities.MediaIndex(data2).find(data1, True) is None
 
 
-def test_findMediaObject_matchByTitleAndYear_add_collection_same_year_title_movie_in_collection():
+def test_MediaIndex_matchByTitleAndYear_add_collection_same_year_title_movie_in_collection():
     data1 = load_params_from_json("tests/fixtures/movies_local_chaos.json")
     data2 = load_params_from_json("tests/fixtures/movies_remote_chaos_match.json")
 
-    assert utilities.findMediaObject(data1, data2, True) == data2[0]
+    assert utilities.MediaIndex(data2).find(data1, True) == data2[0]
 
 
 def test_countEpisodes1():
@@ -596,7 +591,7 @@ def test_sanitizeShows():
                                 "watched": True,
                                 "season": 1,
                                 "plays": 1,
-                                "ids": {"trakt": 1, "episodeid": 1},
+                                "ids": {"retrak": 1, "episodeid": 1},
                             }
                         ],
                     }
@@ -632,26 +627,3 @@ def test_createError():
         error_msg = utilities.createError(e)
         assert "ValueError" in error_msg
         assert "test error" in error_msg
-
-
-def test_findEpisodeMatchInList():
-    # Mocking a structure that would be returned by ReTrak API
-    class MockItem:
-        def __init__(self, data, keys):
-            self.data = data
-            self.keys = keys
-
-        def to_dict(self):
-            return self.data
-
-    episode_data = {"number": 1, "title": "Winter Is Coming"}
-    season_data = {"number": 1, "episodes": [episode_data]}
-    show_data = {"title": "Game of Thrones", "seasons": [season_data]}
-
-    mock_show = MockItem(show_data, [("tvdb", "121361")])
-    list_data = {"121361": mock_show}
-
-    # This should trigger the bug where 'list' is passed instead of 'list_data'
-    # and fail with AttributeError: type object 'list' has no attribute 'items'
-    result = utilities.findEpisodeMatchInList("121361", 1, 1, list_data, "tvdb")
-    assert result == episode_data

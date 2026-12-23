@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Module used to launch rating dialogues and send ratings to Trakt"""
+"""Module used to launch rating dialogues and send ratings to ReTrak"""
 
 import xbmcaddon
 import xbmcgui
 from resources.lib import utilities
 from resources.lib import kodiUtilities
-from typing import Dict, List, Optional, Any, Union
+from typing import Dict, List, Optional, Any
 from resources.lib import globals
 import logging
 
@@ -20,8 +20,8 @@ def ratingCheck(media_type: str, items_to_rate: List[Dict], watched_time: float,
     if not kodiUtilities.getSettingAsBool("rate_%s" % media_type):
         logger.debug("'%s' is configured to not be rated." % media_type)
         return
-    if items_to_rate is None:
-        logger.debug("Summary information is empty, aborting.")
+    if not items_to_rate or total_time <= 0:
+        logger.debug("Nothing to rate, or the duration is unknown, aborting.")
         return
     watched = (watched_time / total_time) * 100
     if watched >= kodiUtilities.getSettingAsFloat("rate_min_view_time"):
@@ -31,64 +31,44 @@ def ratingCheck(media_type: str, items_to_rate: List[Dict], watched_time: float,
             media_type, watched, kodiUtilities.getSettingAsFloat("rate_min_view_time")))
 
 
-def rateMedia(media_type: str, itemsToRate: List[Dict], unrate: bool = False, rating: Optional[Union[int, str]] = None) -> None:
+def rateMedia(media_type: str, itemsToRate: List[Dict], unrate: bool = False, rating: Optional[int] = None) -> None:
     """Launches the rating dialog"""
+    if not utilities.isValidMediaType(media_type):
+        logger.debug("Not a valid media type")
+        return
+
     for summary_info in itemsToRate:
-        if not utilities.isValidMediaType(media_type):
-            logger.debug("Not a valid media type")
-            return
-        elif 'user' not in summary_info:
+        if 'user_rating' not in summary_info:
             logger.debug("No user data")
-            return
+            continue
 
         s = utilities.getFormattedItemName(media_type, summary_info)
+        current = summary_info['user_rating']
 
         logger.debug("Summary Info %s" % summary_info)
 
         if unrate:
-            rating = None
-
-            if summary_info['user']['ratings']['rating'] > 0:
-                rating = 0
-
-            if rating is not None:
+            if current:
                 logger.debug("'%s' is being unrated." % s)
-                __rateOnTrakt(rating, media_type, summary_info, unrate=True)
+                __rateOnReTrak(0, media_type, summary_info)
             else:
                 logger.debug("'%s' has not been rated, so not unrating." % s)
-
-            return
+            continue
 
         rerate = kodiUtilities.getSettingAsBool('rate_rerate')
-        if rating is not None:
-            if summary_info['user']['ratings']['rating'] == 0:
-                logger.debug(
-                    "Rating for '%s' is being set to '%d' manually." % (s, rating))
-                __rateOnTrakt(rating, media_type, summary_info)
-            else:
-                if rerate:
-                    if not summary_info['user']['ratings']['rating'] == rating:
-                        logger.debug(
-                            "Rating for '%s' is being set to '%d' manually." % (s, rating))
-                        __rateOnTrakt(rating, media_type, summary_info)
-                    else:
-                        kodiUtilities.notification(
-                            kodiUtilities.getString(32043), s)
-                        logger.debug(
-                            "'%s' already has a rating of '%d'." % (s, rating))
-                else:
-                    kodiUtilities.notification(
-                        kodiUtilities.getString(32041), s)
-                    logger.debug("'%s' is already rated." % s)
-            return
+        if current and not rerate:
+            logger.debug("'%s' has already been rated." % s)
+            kodiUtilities.notification(kodiUtilities.getString(32041), s)
+            continue
 
-        if summary_info['user']['ratings'] and summary_info['user']['ratings']['rating']:
-            if not rerate:
-                logger.debug("'%s' has already been rated." % s)
-                kodiUtilities.notification(kodiUtilities.getString(32041), s)
-                return
+        if rating is not None:
+            if rating == current:
+                logger.debug("'%s' already has a rating of '%d'." % (s, rating))
+                kodiUtilities.notification(kodiUtilities.getString(32043), s)
             else:
-                logger.debug("'%s' is being re-rated." % s)
+                logger.debug("Rating for '%s' is being set to '%d' manually." % (s, rating))
+                __rateOnReTrak(rating, media_type, summary_info)
+            continue
 
         gui = RatingDialog(
             "script-retrak-RatingDialog.xml",
@@ -100,76 +80,47 @@ def rateMedia(media_type: str, itemsToRate: List[Dict], unrate: bool = False, ra
 
         gui.doModal()
         if gui.rating:
-            rating = gui.rating
-            if rerate:
-                if summary_info['user']['ratings'] and summary_info['user']['ratings']['rating'] > 0 and rating == summary_info['user']['ratings']['rating']:
-                    rating = 0
-
-            if rating == 0 or rating == "unrate":
-                __rateOnTrakt(rating, gui.media_type, gui.media, unrate=True)
-            else:
-                __rateOnTrakt(rating, gui.media_type, gui.media)
+            # choosing the current rating again removes it
+            __rateOnReTrak(0 if gui.rating == current else gui.rating, media_type, summary_info)
         else:
             logger.debug("Rating dialog was closed with no rating.")
 
         del gui
-        # Reset rating and unrate for multi part episodes
-        unrate = False
-        rating = None
 
 
-def __rateOnTrakt(rating: Union[int, str], media_type: str, media: Dict, unrate: bool = False) -> None:
-    logger.debug("Sending rating (%s) to Trakt.tv" % rating)
+def __rateOnReTrak(rating: int, media_type: str, media: Dict) -> None:
+    """Set the rating on ReTrak and in the Kodi library, 0 removes it"""
+    logger.debug("Sending rating (%s) to ReTrak" % rating)
 
-    params = media
-    if utilities.isMovie(media_type):
-        key = 'movies'
-        params['rating'] = rating
-        if 'movieid' in media:
-            kodiUtilities.kodiJsonRequest({"jsonrpc": "2.0", "id": 1, "method": "VideoLibrary.SetMovieDetails", "params": {
-                                          "movieid": media['movieid'], "userrating": rating}})
-    elif utilities.isShow(media_type):
-        key = 'shows'
-        # we need to remove this key or trakt will be confused
-        del(params["seasons"])
-        params['rating'] = rating
-        if 'tvshowid' in media:
-            kodiUtilities.kodiJsonRequest({"jsonrpc": "2.0", "id": 1, "method": "VideoLibrary.SetTVShowDetails", "params": {
-                                          "tvshowid": media['tvshowid'], "userrating": rating}})
-    elif utilities.isSeason(media_type):
-        key = 'shows'
-        params['seasons'] = [{'rating': rating, 'number': media['season']}]
-    elif utilities.isEpisode(media_type):
-        key = 'episodes'
-        params['rating'] = rating
-        if 'episodeid' in media:
-            kodiUtilities.kodiJsonRequest({"jsonrpc": "2.0", "id": 1, "method": "VideoLibrary.SetEpisodeDetails", "params": {
-                                          "episodeid": media['episodeid'], "userrating": rating}})
+    if rating:
+        success = globals.retrakapi.addRating(media_type, media['item_id'], rating)
     else:
+        success = globals.retrakapi.removeRating(media_type, media['item_id'])
+
+    s = utilities.getFormattedItemName(media_type, media)
+    if not success:
+        kodiUtilities.notification(kodiUtilities.getString(32044), s)
         return
-    root = {key: [params]}
 
-    if not unrate:
-        data = globals.traktapi.addRating(root)
-    else:
-        data = globals.traktapi.removeRating(root)
+    # seasons have no user rating in Kodi
+    methods = {
+        'movie': ("VideoLibrary.SetMovieDetails", 'movieid'),
+        'show': ("VideoLibrary.SetTVShowDetails", 'tvshowid'),
+        'episode': ("VideoLibrary.SetEpisodeDetails", 'episodeid'),
+    }
+    if media_type in methods:
+        method, key = methods[media_type]
+        if media.get(key):
+            kodiUtilities.kodiJsonRequest({"jsonrpc": "2.0", "id": 1, "method": method, "params": {
+                                          key: media[key], "userrating": rating}})
 
-    if data:
-        s = utilities.getFormattedItemName(media_type, media)
-        if 'not_found' in data and not data['not_found']['movies'] and not data['not_found']['episodes'] and not data['not_found']['shows']:
-
-            if not unrate:
-                kodiUtilities.notification(kodiUtilities.getString(32040), s)
-            else:
-                kodiUtilities.notification(kodiUtilities.getString(32042), s)
-        else:
-            kodiUtilities.notification(kodiUtilities.getString(32044), s)
+    kodiUtilities.notification(kodiUtilities.getString(32040 if rating else 32042), s)
 
 
 class RatingDialog(xbmcgui.WindowXMLDialog):
     media_type: str
     media: Dict
-    rating: Optional[Union[int, str]]
+    rating: Optional[int]
     rerate: bool
     default_rating: int
 
@@ -214,8 +165,8 @@ class RatingDialog(xbmcgui.WindowXMLDialog):
         self.getControl(10012).setLabel(s)
 
         rateID = 11029 + self.default_rating
-        if self.rerate and self.media['user']['ratings'] and int(self.media['user']['ratings']['rating']) > 0:
-            rateID = 11029 + int(self.media['user']['ratings']['rating'])
+        if self.rerate and self.media['user_rating']:
+            rateID = 11029 + self.media['user_rating']
         self.setFocus(self.getControl(rateID))
 
     def onClick(self, controlID: int) -> None:
@@ -228,7 +179,7 @@ class RatingDialog(xbmcgui.WindowXMLDialog):
             s = kodiUtilities.getString(self.focus_labels[controlID])
 
             if self.rerate:
-                if self.media['user']['ratings'] and self.media['user']['ratings']['rating'] == self.buttons[controlID]:
+                if self.media['user_rating'] == self.buttons[controlID]:
                     if utilities.isMovie(self.media_type):
                         s = kodiUtilities.getString(32037)
                     elif utilities.isShow(self.media_type):

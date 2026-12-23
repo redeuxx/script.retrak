@@ -2,20 +2,26 @@
 
 
 import logging
-from typing import Any
+from typing import Any, Callable, Dict, List
 
 import xbmc
 import xbmcgui
-from resources.lib import syncEpisodes, syncMovies
+from resources.lib import kodiUtilities, syncEpisodes, syncMovies, utilities
 from resources.lib.kodiUtilities import getSettingAsBool
+from resources.lib.retrakapi import ReTrakError
 
 progress = xbmcgui.DialogProgress()
 logger = logging.getLogger(__name__)
 
+KODI_BATCH_SIZE = 50
+# the server may have to look up every item of a request at TMDB first
+UPLOAD_BATCH_SIZES = {"movies": 50, "shows": 10}
+
 
 class Sync():
-    traktapi: Any = None
+    retrakapi: Any = None
     show_progress: bool = False
+    progress_open: bool = False
     run_silent: bool = False
     library: str = "all"
     sync_on_update: bool = False
@@ -23,7 +29,7 @@ class Sync():
     notify_during_playback: bool = False
 
     def __init__(self, show_progress: bool = False, run_silent: bool = False, library: str = "all", api: Any = None) -> None:
-        self.traktapi = api
+        self.retrakapi = api
         self.show_progress = show_progress
         self.run_silent = run_silent
         self.library = library
@@ -38,55 +44,121 @@ class Sync():
 
     def __syncPlaybackCheck(self, media_type: str) -> bool:
         if media_type == 'movies':
-            return getSettingAsBool('trakt_movie_playback')
+            return getSettingAsBool('retrak_movie_playback')
         else:
-            return getSettingAsBool('trakt_episode_playback')
+            return getSettingAsBool('retrak_episode_playback')
 
     def __syncCollectionCheck(self, media_type: str) -> bool:
         if media_type == 'movies':
-            return getSettingAsBool('add_movies_to_trakt') or getSettingAsBool('clean_trakt_movies')
+            return getSettingAsBool('add_movies_to_retrak') or getSettingAsBool('clean_retrak_movies')
         else:
-            return getSettingAsBool('add_episodes_to_trakt') or getSettingAsBool('clean_trakt_episodes')
+            return getSettingAsBool('add_episodes_to_retrak') or getSettingAsBool('clean_retrak_episodes')
 
     def __syncRatingsCheck(self) -> bool:
-        return getSettingAsBool('trakt_sync_ratings')
+        return getSettingAsBool('retrak_sync_ratings')
 
     def __syncWatchedCheck(self, media_type: str) -> bool:
         if media_type == 'movies':
-            return getSettingAsBool('trakt_movie_playcount') or getSettingAsBool('kodi_movie_playcount')
+            return getSettingAsBool('retrak_movie_playcount') or getSettingAsBool('kodi_movie_playcount')
         else:
-            return getSettingAsBool('trakt_episode_playcount') or getSettingAsBool('kodi_episode_playcount')
+            return getSettingAsBool('retrak_episode_playcount') or getSettingAsBool('kodi_episode_playcount')
 
     @property
     def show_notification(self) -> bool:
         return not self.show_progress and self.sync_on_update and self.notify and (self.notify_during_playback or not xbmc.Player().isPlayingVideo())
 
     def sync(self) -> None:
-        logger.debug("Starting synchronization with Trakt.tv")
-
-        if self.__syncCheck('movies'):
-            if self.library in ["all", "movies"]:
-                syncMovies.SyncMovies(self, progress)
+        logger.debug("Starting synchronization with ReTrak")
+        try:
+            self.__syncLibraries()
+        except Exception as ex:
+            # nothing else reports errors of the sync thread
+            if isinstance(ex, ReTrakError):
+                logger.error("[Sync] Stopped: %s" % ex)
             else:
-                logger.debug(
-                    "Movie sync is being skipped for this manual sync.")
-        else:
-            logger.debug("Movie sync is disabled, skipping.")
+                logger.error(utilities.createError(ex))
+            if (self.show_progress and not self.run_silent) or self.show_notification:
+                kodiUtilities.notification("ReTrak", kodiUtilities.getString(32194))
+        finally:
+            self.closeProgress()
+        logger.debug("[Sync] Finished synchronization with ReTrak")
 
-        if self.__syncCheck('episodes'):
-            if self.library in ["all", "episodes"]:
-                if not (self.__syncCheck('movies') and self.IsCanceled()):
-                    syncEpisodes.SyncEpisodes(self, progress)
-                else:
-                    logger.debug(
-                        "Episode sync is being skipped because movie sync was canceled.")
+    def __syncLibraries(self) -> None:
+        for library, run in (
+            ("movies", syncMovies.SyncMovies),
+            ("episodes", syncEpisodes.SyncEpisodes),
+        ):
+            if self.library not in ("all", library):
+                logger.debug("[Sync] Skipping %s for this manual sync." % library)
+            elif not self.__syncCheck(library):
+                logger.debug("[Sync] Syncing %s is disabled, skipping." % library)
             else:
-                logger.debug(
-                    "Episode sync is being skipped for this manual sync.")
-        else:
-            logger.debug("Episode sync is disabled, skipping.")
+                run(self)
+                if self.IsCanceled():
+                    return
 
-        logger.debug("[Sync] Finished synchronization with Trakt.tv")
+    def openProgress(self, title: str) -> None:
+        self.closeProgress()
+        if self.show_progress and not self.run_silent:
+            progress.create(title, "")
+            self.progress_open = True
+
+    def closeProgress(self) -> None:
+        # Kodi raises an error for a dialog that was not created
+        if self.progress_open:
+            self.progress_open = False
+            progress.close()
+
+    def upload(
+        self,
+        send: Callable[[Dict], None],
+        media_type: str,
+        items: List[Dict],
+        fromPercent: int,
+        toPercent: int,
+    ) -> bool:
+        """Send items to ReTrak in batches, returns False if the user canceled"""
+        done = 0
+        for batch in utilities.chunks(items, UPLOAD_BATCH_SIZES[media_type]):
+            if self.IsCanceled():
+                return False
+            send({media_type: batch})
+            done += len(batch)
+            self.UpdateProgress(
+                int(fromPercent + done / len(items) * (toPercent - fromPercent))
+            )
+        return True
+
+    def updateKodi(
+        self,
+        method: str,
+        updates: List[Dict],
+        fromPercent: int,
+        toPercent: int,
+        message: int,
+    ) -> bool:
+        """Write to the Kodi library in batches, returns False if the user canceled"""
+        requests = [
+            {"jsonrpc": "2.0", "id": i, "method": method, "params": params}
+            for i, params in enumerate(updates)
+        ]
+        done = 0
+        for batch in utilities.chunks(requests, KODI_BATCH_SIZE):
+            if self.IsCanceled():
+                return False
+            done += len(batch)
+            self.UpdateProgress(
+                int(fromPercent + done / len(updates) * (toPercent - fromPercent)),
+                line2=kodiUtilities.getString(message) % (done, len(updates)),
+            )
+            for response in kodiUtilities.kodiJsonRequest(batch) or []:
+                if "error" in response:
+                    logger.warning("[Sync] %s failed: %s" % (method, response["error"]))
+        return True
+
+    @staticmethod
+    def resumePoint(runtime: float, percent: float) -> Dict:
+        return {"position": runtime / 100.0 * percent, "total": runtime}
 
     def IsCanceled(self) -> bool:
         if self.show_progress and not self.run_silent and progress.iscanceled():

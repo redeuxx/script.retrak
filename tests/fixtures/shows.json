@@ -6,7 +6,7 @@
       "title": "The Office",
       "year": 2005,
       "ids": {
-        "trakt": 2302,
+        "retrak": 2302,
         "slug": "the-office",
         "tvdb": 73244,
         "imdb": "tt0386676",
@@ -22,7 +22,7 @@
       "title": "Chuck",
       "year": 2007,
       "ids": {
-        "trakt": 1395,
+        "retrak": 1395,
         "slug": "chuck",
         "tvdb": 80348,
         "imdb": "tt0934814",
@@ -38,7 +38,7 @@
       "title": "30 Rock",
       "year": 2006,
       "ids": {
-        "trakt": 4584,
+        "retrak": 4584,
         "slug": "30-rock",
         "tvdb": 79488,
         "imdb": "tt0496424",
@@ -54,7 +54,7 @@
       "title": "Parks and Recreation",
       "year": 2009,
       "ids": {
-        "trakt": 8546,
+        "retrak": 8546,
         "slug": "parks-and-recreation",
         "tvdb": 84912,
         "imdb": "tt1266020",
@@ -70,7 +70,7 @@
       "title": "True Detective",
       "year": 2014,
       "ids": {
-        "trakt": 46375,
+        "retrak": 46375,
         "slug": "true-detective",
         "tvdb": 270633,
         "imdb": "tt2356777",

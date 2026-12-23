@@ -5,7 +5,7 @@ import logging
 from resources.lib import utilities
 from resources.lib import kodiUtilities
 from resources.lib import sqlitequeue
-from typing import Dict
+from typing import Dict, List, Optional
 from resources.lib.retrakContextMenu import retrakContextMenu
 
 logger = logging.getLogger(__name__)
@@ -22,9 +22,62 @@ def __getArguments() -> Dict:
             values = item.split("=")
             if len(values) == 2:
                 data[values[0].lower()] = values[1]
-        data['action'] = data['action'].lower()
+        data['action'] = data.get('action', default_actions[0]).lower()
 
     return data
+
+
+def __getSelectedId() -> int:
+    # empty for items that are not in the library, -1 is never found
+    return int(xbmc.getInfoLabel('ListItem.DBID') or -1)
+
+
+def __getSelectedItem(media_type: str) -> Optional[Dict]:
+    """The selected library item. For seasons and episodes the ids and title are those of the show"""
+    dbid = __getSelectedId()
+    if utilities.isMovie(media_type):
+        details = kodiUtilities.getMovieDetailsFromKodi(
+            dbid, ['imdbnumber', 'uniqueid', 'title', 'year', 'playcount'])
+        if not details:
+            return None
+        return {'media_type': media_type, 'ids': details.get('uniqueid'), 'title': details['title'],
+                'year': details['year'], 'playcount': details['playcount']}
+
+    item = {'media_type': media_type}
+    show_id = dbid
+    if utilities.isEpisode(media_type):
+        details = kodiUtilities.getEpisodeDetailsFromKodi(
+            dbid, ['season', 'episode', 'tvshowid', 'playcount'])
+        if not details:
+            return None
+        show_id = details['tvshowid']
+        item.update(season=details['season'], number=details['episode'], playcount=details['playcount'])
+    elif utilities.isSeason(media_type):
+        details = kodiUtilities.getSeasonDetailsFromKodi(dbid, ['tvshowid', 'season'])
+        if not details:
+            return None
+        show_id = details['tvshowid']
+        item['season'] = details['season']
+
+    show = kodiUtilities.getShowDetailsFromKodi(show_id, ['title', 'year', 'imdbnumber', 'uniqueid'])
+    if not show:
+        return None
+    item.update(tvshowid=show_id, ids=show.get('uniqueid'), title=show['title'], year=show['year'])
+    return item
+
+
+def __getUnwatchedEpisodes(item: Dict) -> Dict[int, List[int]]:
+    """Numbers of the unwatched episodes of a show or season, by season"""
+    params = {'tvshowid': item['tvshowid'], 'properties': ['season', 'episode', 'playcount']}
+    if 'season' in item:
+        params['season'] = item['season']
+    result = kodiUtilities.kodiJsonRequest(
+        {'jsonrpc': '2.0', 'method': 'VideoLibrary.GetEpisodes', 'params': params, 'id': 0})
+    seasons = {}
+    for episode in (result or {}).get('episodes', []):
+        if episode['playcount'] == 0:
+            seasons.setdefault(episode['season'], []).append(episode['episode'])
+    return seasons
 
 
 def run() -> None:
@@ -32,9 +85,6 @@ def run() -> None:
     data = {}
 
     xbmc.log("start retrak with arguments: %s" % args, xbmc.LOGINFO)
-
-    if args['action'] == 'auth_info':
-        data['action'] = 'auth_info'
 
     if args['action'] == 'contextmenu':
         buttons = []
@@ -94,7 +144,7 @@ def run() -> None:
             if not utilities.isValidMediaType(media_type):
                 logger.debug("Error, not in video library.")
                 return
-            data['dbid'] = int(xbmc.getInfoLabel('ListItem.DBID'))
+            data['dbid'] = __getSelectedId()
 
 
         if media_type is None or media_type == 'None':
@@ -143,13 +193,15 @@ def run() -> None:
 
                 if utilities.isShow(media_type) or utilities.isSeason(media_type) or utilities.isEpisode(media_type):
                     result = kodiUtilities.getShowDetailsFromKodi(
-                        tvshow_id, ['imdbnumber', 'uniqueid'])
+                        tvshow_id, ['title', 'year', 'imdbnumber', 'uniqueid'])
                     if not result:
                         logger.debug(
                             "No data was returned from Kodi, aborting manual %s." % args['action'])
                         return
 
-                data['video_ids'] = result['uniqueid']
+                data['video_ids'] = result.get('uniqueid')
+                data['title'] = result['title']
+                data['year'] = result['year']
             else:
                 data['video_id'] = data['remoteid']
                 if 'season' in data and 'episode' in data:
@@ -172,226 +224,34 @@ def run() -> None:
             logger.debug("Manual %s of '%s' is unsupported." %
                          (args['action'], media_type))
 
-    elif args['action'] == 'togglewatched':
+    elif args['action'] in ['togglewatched', 'addtowatchlist']:
         media_type = kodiUtilities.getMediaType()
-        if media_type in ['movie', 'show', 'season', 'episode']:
-            data = {'media_type': media_type}
-            if utilities.isMovie(media_type):
-                dbid = int(xbmc.getInfoLabel('ListItem.DBID'))
-                result = kodiUtilities.getMovieDetailsFromKodi(
-                    dbid, ['imdbnumber', 'uniqueid', 'title', 'year', 'playcount'])
-                if result:
-                    if result['playcount'] == 0:
-                        data['ids'] = result['uniqueid']
-                    else:
-                        logger.debug("Movie alread marked as watched in Kodi.")
-                else:
-                    logger.debug("Error getting movie details from Kodi.")
+        if utilities.isValidMediaType(media_type):
+            item = __getSelectedItem(media_type)
+            if not item:
+                logger.debug("Error getting %s details from Kodi." % media_type)
+                return
+
+            if args['action'] == 'addtowatchlist':
+                data = dict(item, action='addtowatchlist')
+            elif utilities.isShow(media_type) or utilities.isSeason(media_type):
+                seasons = __getUnwatchedEpisodes(item)
+                if not seasons:
+                    logger.debug("'%s' is already marked as watched." % item['title'])
                     return
-
-            elif utilities.isEpisode(media_type):
-                dbid = int(xbmc.getInfoLabel('ListItem.DBID'))
-                result = kodiUtilities.getEpisodeDetailsFromKodi(
-                    dbid, ['showtitle', 'season', 'episode', 'tvshowid', 'playcount'])
-                if result:
-                    if result['playcount'] == 0:
-                        data['ids'] = result['show_ids']
-                        data['season'] = result['season']
-                        data['number'] = result['episode']
-                        data['title'] = result['showtitle']
-                    else:
-                        logger.debug(
-                            "Episode already marked as watched in Kodi.")
+                data = dict(item, action='markWatched')
+                if utilities.isSeason(media_type):
+                    data['episodes'] = seasons[item['season']]
                 else:
-                    logger.debug("Error getting episode details from Kodi.")
-                    return
+                    data['seasons'] = seasons
+            elif item['playcount'] == 0:
+                data = dict(item, action='markWatched')
+            else:
+                logger.debug("%s already marked as watched in Kodi." % media_type)
 
-            elif utilities.isSeason(media_type):
-                showID = None
-                showTitle = xbmc.getInfoLabel('ListItem.TVShowTitle')
-                result = kodiUtilities.kodiJsonRequest({'jsonrpc': '2.0', 'method': 'VideoLibrary.GetTVShows', 'params': {
-                                                       'properties': ['title', 'imdbnumber', 'uniqueid', 'year']}, 'id': 0})
-                if result and 'tvshows' in result:
-                    for show in result['tvshows']:
-                        if show['title'] == showTitle:
-                            showID = show['tvshowid']
-                            data['ids'] = show['uniqueid']
-                            data['title'] = show['title']
-                            break
-                else:
-                    logger.debug("Error getting TV shows from Kodi.")
-                    return
-
-                season = xbmc.getInfoLabel('ListItem.Season')
-                if season == "":
-                    season = 0
-                else:
-                    season = int(season)
-
-                result = kodiUtilities.kodiJsonRequest({'jsonrpc': '2.0', 'method': 'VideoLibrary.GetEpisodes', 'params': {
-                                                       'tvshowid': showID, 'season': season, 'properties': ['season', 'episode', 'playcount']}, 'id': 0})
-                if result and 'episodes' in result:
-                    episodes = []
-                    for episode in result['episodes']:
-                        if episode['playcount'] == 0:
-                            episodes.append(episode['episode'])
-
-                    if len(episodes) == 0:
-                        logger.debug(
-                            "'%s - Season %d' is already marked as watched." % (showTitle, season))
-                        return
-
-                    data['season'] = season
-                    data['episodes'] = episodes
-                else:
-                    logger.debug(
-                        "Error getting episodes from '%s' for Season %d" % (showTitle, season))
-                    return
-
-            elif utilities.isShow(media_type):
-                dbid = int(xbmc.getInfoLabel('ListItem.DBID'))
-                result = kodiUtilities.getShowDetailsFromKodi(
-                    dbid, ['year', 'imdbnumber', 'uniqueid'])
-                if not result:
-                    logger.debug("Error getting show details from Kodi.")
-                    return
-                showTitle = result['label']
-                data['ids'] = result['uniqueid']
-                result = kodiUtilities.kodiJsonRequest({'jsonrpc': '2.0', 'method': 'VideoLibrary.GetEpisodes', 'params': {
-                                                       'tvshowid': dbid, 'properties': ['season', 'episode', 'playcount', 'showtitle']}, 'id': 0})
-                if result and 'episodes' in result:
-                    i = 0
-                    s = {}
-                    for e in result['episodes']:
-                        data['title'] = e['showtitle']
-                        season = str(e['season'])
-                        if season not in s:
-                            s[season] = []
-                        if e['playcount'] == 0:
-                            s[season].append(e['episode'])
-                            i += 1
-
-                    if i == 0:
-                        logger.debug(
-                            "'%s' is already marked as watched." % showTitle)
-                        return
-
-                    data['seasons'] = dict((k, v)
-                                           for k, v in list(s.items()) if v)
-                else:
-                    logger.debug(
-                        "Error getting episode details for '%s' from Kodi." % showTitle)
-                    return
-
-            if len(data) > 1:
-                logger.debug("Marking '%s' with the following data '%s' as watched on ReTrak.tv" % (
-                    media_type, str(data)))
-                data['action'] = 'markWatched'
-
-        # execute toggle watched action
-        xbmc.executebuiltin("Action(ToggleWatched)")
-
-    elif args['action'] == 'addtowatchlist':
-        media_type = kodiUtilities.getMediaType()
-        if media_type in ['movie', 'show', 'season', 'episode']:
-            data = {'media_type': media_type}
-            if utilities.isMovie(media_type):
-                dbid = int(xbmc.getInfoLabel('ListItem.DBID'))
-                result = kodiUtilities.getMovieDetailsFromKodi(
-                    dbid, ['imdbnumber', 'uniqueid', 'title', 'year', 'playcount'])
-                if result:
-                    data['ids'] = result['uniqueid']
-
-                else:
-                    logger.debug("Error getting movie details from Kodi.")
-                    return
-
-            elif utilities.isEpisode(media_type):
-                dbid = int(xbmc.getInfoLabel('ListItem.DBID'))
-                result = kodiUtilities.getEpisodeDetailsFromKodi(
-                    dbid, ['showtitle', 'season', 'episode', 'tvshowid', 'playcount'])
-                if result:
-                    data['ids'] = result['show_ids']
-                    data['season'] = result['season']
-                    data['number'] = result['episode']
-                    data['title'] = result['showtitle']
-
-                else:
-                    logger.debug("Error getting episode details from Kodi.")
-                    return
-
-            elif utilities.isSeason(media_type):
-                showID = None
-                showTitle = xbmc.getInfoLabel('ListItem.TVShowTitle')
-                result = kodiUtilities.kodiJsonRequest({'jsonrpc': '2.0', 'method': 'VideoLibrary.GetTVShows', 'params': {
-                                                       'properties': ['title', 'imdbnumber', 'uniqueid', 'year']}, 'id': 0})
-                if result and 'tvshows' in result:
-                    for show in result['tvshows']:
-                        if show['title'] == showTitle:
-                            showID = show['tvshowid']
-                            data['id'] = show['imdbnumber']
-                            data['title'] = show['title']
-                            break
-                else:
-                    logger.debug("Error getting TV shows from Kodi.")
-                    return
-
-                season = xbmc.getInfoLabel('ListItem.Season')
-                if season == "":
-                    season = 0
-                else:
-                    season = int(season)
-
-                result = kodiUtilities.kodiJsonRequest({'jsonrpc': '2.0', 'method': 'VideoLibrary.GetEpisodes',
-                                                        'params': {'tvshowid': showID, 'season': season,
-                                                                   'properties': ['season', 'episode', 'playcount']},
-                                                        'id': 0})
-                if result and 'episodes' in result:
-                    episodes = []
-                    for episode in result['episodes']:
-                        if episode['playcount'] == 0:
-                            episodes.append(episode['episode'])
-
-                    data['season'] = season
-                    data['episodes'] = episodes
-                else:
-                    logger.debug(
-                        "Error getting episodes from '%s' for Season %d" % (showTitle, season))
-                    return
-
-            elif utilities.isShow(media_type):
-                dbid = int(xbmc.getInfoLabel('ListItem.DBID'))
-                result = kodiUtilities.getShowDetailsFromKodi(
-                    dbid, ['year', 'imdbnumber', 'uniqueid'])
-                if not result:
-                    logger.debug("Error getting show details from Kodi.")
-                    return
-                showTitle = result['label']
-                data['ids'] = result['uniqueid']
-                result = kodiUtilities.kodiJsonRequest({'jsonrpc': '2.0', 'method': 'VideoLibrary.GetEpisodes',
-                                                        'params': {'tvshowid': dbid, 'properties':
-                                                                   ['season', 'episode', 'playcount', 'showtitle']}, 'id': 0})
-                if result and 'episodes' in result:
-                    s = {}
-                    for e in result['episodes']:
-                        data['title'] = e['showtitle']
-                        season = str(e['season'])
-                        if season not in s:
-                            s[season] = []
-                        if e['playcount'] == 0:
-                            s[season].append(e['episode'])
-
-                    data['seasons'] = dict((k, v)
-                                           for k, v in list(s.items()) if v)
-                else:
-                    logger.debug(
-                        "Error getting episode details for '%s' from Kodi." % showTitle)
-                    return
-
-            if len(data) > 1:
-                logger.debug("Adding '%s' with the following data '%s' to users watchlist on ReTrak.tv"
-                             % (media_type, str(data)))
-                data['action'] = 'addtowatchlist'
+        if args['action'] == 'togglewatched':
+            # execute toggle watched action
+            xbmc.executebuiltin("Action(ToggleWatched)")
 
     q = sqlitequeue.SqliteQueue()
     if 'action' in data:

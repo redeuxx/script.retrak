@@ -7,7 +7,8 @@ import xbmcaddon
 import json
 import re
 import logging
-from typing import Tuple, List, Dict, Union, Optional
+from urllib.parse import quote
+from typing import Any, Tuple, List, Dict, Union, Optional
 from resources.lib import utilities
 
 
@@ -59,19 +60,18 @@ def getString(string_id: int) -> str:
     return __addon__.getLocalizedString(string_id)
 
 
-def kodiJsonRequest(params: Dict) -> Optional[Union[Dict, List]]:
-    data = json.dumps(params)
-    request = xbmc.executeJSONRPC(data)
+def kodiJsonRequest(params: Union[Dict, List[Dict]]) -> Optional[Union[Dict, List]]:
+    """Returns the result of a request, or all responses for a list of requests"""
+    response = json.loads(xbmc.executeJSONRPC(json.dumps(params)))
 
-    response = json.loads(request)
-
-    try:
-        if "result" in response:
-            return response["result"]
-        return None
-    except KeyError:
-        logger.warn("[%s] %s" % (params["method"], response["error"]["message"]))
-        return None
+    if isinstance(params, list):
+        return response if isinstance(response, list) else None
+    if "result" in response:
+        return response["result"]
+    logger.warning(
+        "[%s] %s" % (params["method"], response.get("error", {}).get("message"))
+    )
+    return None
 
 
 # check exclusion settings for filename passed as argument
@@ -120,19 +120,17 @@ def checkExclusion(fullpath: str) -> bool:
             )
             return True
 
-    found = False
-    for x in range(2, 13):
-        found |= utilities.checkExcludePath(
-            getSetting("ExcludePath%i" % x),
-            getSettingAsBool("ExcludePathOption%i" % x),
-            fullpath,
-            x,
+    # called for every library item in a sync, so only read what is needed
+    return any(
+        getSettingAsBool("ExcludePathOption%i" % x)
+        and utilities.checkExcludePath(
+            getSetting("ExcludePath%i" % x), True, fullpath, x
         )
+        for x in range(2, 13)
+    )
 
-    return found
 
-
-def kodiRpcToTraktMediaObject(type: str, data: Dict, mode: str = "collected") -> Optional[Dict]:
+def kodiRpcToReTrakMediaObject(type: str, data: Dict, mode: str = "collected") -> Optional[Dict]:
     if type == "show":
         if "uniqueid" in data:
             data["ids"] = data.pop("uniqueid")
@@ -140,7 +138,7 @@ def kodiRpcToTraktMediaObject(type: str, data: Dict, mode: str = "collected") ->
             id = data.pop("imdbnumber")
             data["ids"] = utilities.guessBestReTrakId(id, type)[0]
         else:
-            logger.debug("kodiRpcToTraktMediaObject(): No uniqueid found")
+            logger.debug("kodiRpcToReTrakMediaObject(): No uniqueid found")
         data["rating"] = (
             data["userrating"] if "userrating" in data and data["userrating"] > 0 else 0
         )
@@ -223,21 +221,21 @@ def kodiRpcToTraktMediaObject(type: str, data: Dict, mode: str = "collected") ->
             id = data.pop("imdbnumber")
             data["ids"] = utilities.guessBestReTrakId(id, type)[0]
         else:
-            logger.debug("kodiRpcToTraktMediaObject(): No uniqueid found")
+            logger.debug("kodiRpcToReTrakMediaObject(): No uniqueid found")
         del data["label"]
         return data
     else:
-        logger.debug("kodiRpcToTraktMediaObject() No valid type")
+        logger.debug("kodiRpcToReTrakMediaObject() No valid type")
         return
 
 
-def kodiRpcToTraktMediaObjects(data: Dict, mode: str = "collected") -> Optional[List]:
+def kodiRpcToReTrakMediaObjects(data: Dict, mode: str = "collected") -> Optional[List]:
     if "tvshows" in data:
         shows = data["tvshows"]
 
         # reformat show array
         for show in shows:
-            kodiRpcToTraktMediaObject("show", show, mode)
+            kodiRpcToReTrakMediaObject("show", show, mode)
         return shows
 
     elif "episodes" in data:
@@ -248,7 +246,7 @@ def kodiRpcToTraktMediaObjects(data: Dict, mode: str = "collected") -> Optional[
                 s_no = episode["season"]
                 a_episodes[s_no] = []
             s_no = episode["season"]
-            episodeObject = kodiRpcToTraktMediaObject("episode", episode, mode)
+            episodeObject = kodiRpcToReTrakMediaObject("episode", episode, mode)
             if episodeObject:
                 a_episodes[s_no].append(episodeObject)
 
@@ -262,12 +260,12 @@ def kodiRpcToTraktMediaObjects(data: Dict, mode: str = "collected") -> Optional[
 
         # reformat movie array
         for movie in movies:
-            movieObject = kodiRpcToTraktMediaObject("movie", movie, mode)
+            movieObject = kodiRpcToReTrakMediaObject("movie", movie, mode)
             if movieObject:
                 kodi_movies.append(movieObject)
         return kodi_movies
     else:
-        logger.debug("kodiRpcToTraktMediaObjects() No valid key found in rpc data")
+        logger.debug("kodiRpcToReTrakMediaObjects() No valid key found in rpc data")
         return
 
 
@@ -345,8 +343,10 @@ def getEpisodeDetailsFromKodi(libraryId: int, fields: List) -> Optional[Dict]:
 
     if "uniqueid" in show_data:
         result["episodedetails"]["show_ids"] = show_data["uniqueid"]
-    elif "imdbnumber" in show_data:
-        result["episodedetails"]["show_ids"] = show_data["imdbnumber"]
+    else:
+        result["episodedetails"]["show_ids"] = utilities.guessBestReTrakId(
+            show_data.get("imdbnumber") or "", "show"
+        )[0]
     result["episodedetails"]["year"] = show_data["year"]
 
     try:
@@ -381,104 +381,45 @@ def getMovieDetailsFromKodi(libraryId: int, fields: List) -> Optional[Dict]:
         return None
 
 
+def getKodiSetting(setting: str) -> Any:
+    result = kodiJsonRequest(
+        {
+            "jsonrpc": "2.0",
+            "method": "Settings.GetSettingValue",
+            "params": {"setting": setting},
+            "id": 1,
+        }
+    )
+    return result["value"] if result else None
+
+
 def checkAndConfigureProxy() -> Optional[str]:
-    proxyActive = kodiJsonRequest(
-        {
-            "jsonrpc": "2.0",
-            "method": "Settings.GetSettingValue",
-            "params": {"setting": "network.usehttpproxy"},
-            "id": 1,
-        }
-    )["value"]
-    proxyType = kodiJsonRequest(
-        {
-            "jsonrpc": "2.0",
-            "method": "Settings.GetSettingValue",
-            "params": {"setting": "network.httpproxytype"},
-            "id": 1,
-        }
-    )["value"]
-    proxyOverride = getSettingAsBool("proxy_override")
-
-    if proxyOverride:
-        proxyURL = getSetting("proxy_uri")
-        proxyPort = getSetting("proxy_port")
-        proxyUsername = getSetting("proxy_username")
-        proxyPassword = getSetting("proxy_password")
-    elif proxyActive and (proxyType == 0):
-        proxyURL = kodiJsonRequest(
-            {
-                "jsonrpc": "2.0",
-                "method": "Settings.GetSettingValue",
-                "params": {"setting": "network.httpproxyserver"},
-                "id": 1,
-            }
-        )["value"]
-        proxyPort = str(
-            kodiJsonRequest(
-                {
-                    "jsonrpc": "2.0",
-                    "method": "Settings.GetSettingValue",
-                    "params": {"setting": "network.httpproxyport"},
-                    "id": 1,
-                }
-            )["value"]
-        )
-        proxyUsername = kodiJsonRequest(
-            {
-                "jsonrpc": "2.0",
-                "method": "Settings.GetSettingValue",
-                "params": {"setting": "network.httpproxyusername"},
-                "id": 1,
-            }
-        )["value"]
-        proxyPassword = kodiJsonRequest(
-            {
-                "jsonrpc": "2.0",
-                "method": "Settings.GetSettingValue",
-                "params": {"setting": "network.httpproxypassword"},
-                "id": 1,
-            }
-        )["value"]
+    if getSettingAsBool("proxy_override"):
+        server = getSetting("proxy_uri")
+        port = getSettingAsInt("proxy_port")
+        username = getSetting("proxy_user")
+        password = getSetting("proxy_passwd")
+    # only HTTP proxies are supported, type 0
+    elif (
+        getKodiSetting("network.usehttpproxy")
+        and getKodiSetting("network.httpproxytype") == 0
+    ):
+        server = getKodiSetting("network.httpproxyserver")
+        port = getKodiSetting("network.httpproxyport")
+        username = getKodiSetting("network.httpproxyusername")
+        password = getKodiSetting("network.httpproxypassword")
     else:
         return None
 
-    if proxyUsername and proxyPassword and proxyURL and proxyPort:
-        regexUrl = re.compile(REGEX_URL)
-        matchURL = regexUrl.search(proxyURL)
-        if matchURL:
-            return (
-                matchURL.group(1)
-                + proxyUsername
-                + ":"
-                + proxyPassword
-                + "@"
-                + matchURL.group(2)
-                + ":"
-                + proxyPort
-            )
-        else:
-            return (
-                "http://"
-                + proxyUsername
-                + ":"
-                + proxyPassword
-                + "@"
-                + proxyURL
-                + ":"
-                + proxyPort
-            )
-    elif proxyURL and proxyPort:
-        regexUrl = re.compile(REGEX_URL)
-        hasScheme = regexUrl.search(proxyURL)
-        if hasScheme:
-            return proxyURL + ":" + proxyPort
-        else:
-            return "http://" + proxyURL + ":" + proxyPort
-    else:
+    if not server or not port:
         return None
 
-    return None
+    match = re.match(REGEX_URL, server)
+    scheme, host = match.groups() if match else ("http://", server)
+    credentials = ""
+    if username and password:
+        credentials = "%s:%s@" % (quote(username, safe=""), quote(password, safe=""))
+    return "%s%s%s:%s" % (scheme, credentials, host.rstrip("/"), port)
 
 
 def getMediaType() -> Optional[str]:

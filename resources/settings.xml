@@ -15,17 +15,11 @@
 					<constraints>
 						<allowempty>true</allowempty>
 					</constraints>
-					<control type="edit" format="string" />
+					<control type="edit" format="string">
+						<hidden>true</hidden>
+					</control>
 					<default />
 					<level>0</level>
-				</setting>
-				<setting id="authorization" type="string" label="authorization">
-					<constraints>
-						<allowempty>true</allowempty>
-					</constraints>
-					<control type="edit" format="string" />
-					<level>4</level>
-					<visible>false</visible>
 				</setting>
 			</group>
 			<group id="2" label="">
@@ -49,7 +43,7 @@
 					<constraints>
 						<minimum>0</minimum>
 						<step>1</step>
-						<maximum>65536</maximum>
+						<maximum>65535</maximum>
 					</constraints>
 					<control type="edit" format="integer" />
 					<default>0</default>
@@ -523,24 +517,24 @@
 					<default>false</default>
 					<level>1</level>
 				</setting>
-				<setting id="trakt_sync_ratings" type="boolean" label="32168" help="">
+				<setting id="retrak_sync_ratings" type="boolean" label="32168" help="">
 					<control type="toggle" />
 					<default>true</default>
 					<level>1</level>
 				</setting>
 			</group>
 			<group id="2" label="32046">
-				<setting id="add_movies_to_trakt" type="boolean" label="32047" help="">
+				<setting id="add_movies_to_retrak" type="boolean" label="32047" help="">
 					<control type="toggle" />
 					<default>true</default>
 					<level>1</level>
 				</setting>
-				<setting id="clean_trakt_movies" type="boolean" label="32057" help="">
+				<setting id="clean_retrak_movies" type="boolean" label="32057" help="">
 					<control type="toggle" />
 					<default>false</default>
 					<level>1</level>
 				</setting>
-				<setting id="trakt_movie_playcount" type="boolean" label="32048" help="">
+				<setting id="retrak_movie_playcount" type="boolean" label="32048" help="">
 					<control type="toggle" />
 					<default>true</default>
 					<level>1</level>
@@ -550,24 +544,24 @@
 					<default>true</default>
 					<level>1</level>
 				</setting>
-				<setting id="trakt_movie_playback" type="boolean" label="32117" help="">
+				<setting id="retrak_movie_playback" type="boolean" label="32117" help="">
 					<control type="toggle" />
 					<default>false</default>
 					<level>1</level>
 				</setting>
 			</group>
 			<group id="3" label="32050">
-				<setting id="add_episodes_to_trakt" type="boolean" label="32051" help="">
+				<setting id="add_episodes_to_retrak" type="boolean" label="32051" help="">
 					<control type="toggle" />
 					<default>true</default>
 					<level>1</level>
 				</setting>
-				<setting id="clean_trakt_episodes" type="boolean" label="32058" help="">
+				<setting id="clean_retrak_episodes" type="boolean" label="32058" help="">
 					<control type="toggle" />
 					<default>false</default>
 					<level>1</level>
 				</setting>
-				<setting id="trakt_episode_playcount" type="boolean" label="32052" help="">
+				<setting id="retrak_episode_playcount" type="boolean" label="32052" help="">
 					<control type="toggle" />
 					<default>true</default>
 					<level>1</level>
@@ -577,7 +571,7 @@
 					<default>true</default>
 					<level>1</level>
 				</setting>
-				<setting id="trakt_episode_playback" type="boolean" label="32118" help="">
+				<setting id="retrak_episode_playback" type="boolean" label="32118" help="">
 					<control type="toggle" />
 					<default>false</default>
 					<level>1</level>

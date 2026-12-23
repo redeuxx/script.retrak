@@ -58,80 +58,42 @@ def getFormattedItemName(type: str, info: Dict) -> str:
                 s = "%s - Specials" % info["title"]
         elif isMovie(type):
             s = "%s (%s)" % (info["title"], info["year"])
-    except KeyError:
+    except (KeyError, TypeError):
         s = ""
     return s
 
 
-def __findInList(list_data: List, case_sensitive: bool = True, **kwargs) -> Optional[Dict]:
-    for item in list_data:
-        i = 0
-        for key in kwargs:
-            # because we can need to find at the root level and inside ids this
-            # is is required
-            if key in item:
-                key_val = item[key]
+class MediaIndex:
+    """Looks up movies or shows by id or title without scanning the whole list"""
+
+    def __init__(self, items: List[Dict]) -> None:
+        self._index: Dict[Tuple, Dict] = {}
+        for item in items:
+            ids = item.get("ids") or {}
+            for key in ("imdb", "tmdb", "tvdb"):
+                if ids.get(key):
+                    self._index.setdefault((key, str(ids[key])), item)
+            if "title" in item:
+                title = str(item["title"])
+                self._index.setdefault(("title", title), item)
+                if "year" in item:
+                    self._index.setdefault(("title", title, str(item["year"])), item)
+
+    def find(self, media: Dict, matchByTitleAndYear: bool) -> Optional[Dict]:
+        ids = media.get("ids") or {}
+        keys: List[Tuple] = []
+        if str(ids.get("imdb")).startswith("tt"):
+            keys.append(("imdb", str(ids["imdb"])))
+        keys.extend((k, str(ids[k])) for k in ("tmdb", "tvdb") if ids.get(k))
+        if matchByTitleAndYear and "title" in media:
+            # match by title and year it will result in movies with the same title and
+            # year to mismatch - but what should we do instead?
+            if "year" in media:
+                keys.append(("title", str(media["title"]), str(media["year"])))
+            # match only by title, as some items don't have a year on ReTrak
             else:
-                if "ids" in item and key in item["ids"]:
-                    key_val = item["ids"][key]
-                else:
-                    continue
-            if not case_sensitive and isinstance(key_val, str):
-                if key_val.lower() == kwargs[key].lower():
-                    i = i + 1
-            else:
-                # forcing the compare to be done at the string level
-                if str(key_val) == str(kwargs[key]):
-                    i = i + 1
-        if i == len(kwargs):
-            return item
-    return None
-
-
-def findMediaObject(mediaObjectToMatch: Dict, listToSearch: List, matchByTitleAndYear: bool) -> Optional[Dict]:
-    result = None
-    if (
-        result is None
-        and "ids" in mediaObjectToMatch
-        and "imdb" in mediaObjectToMatch["ids"]
-        and str(mediaObjectToMatch["ids"]["imdb"]).startswith("tt")
-    ):
-        result = __findInList(listToSearch, imdb=mediaObjectToMatch["ids"]["imdb"])
-    # we don't want to give up if we don't find a match based on the first
-    # field so we use if instead of elif
-    if (
-        result is None
-        and "ids" in mediaObjectToMatch
-        and "tmdb" in mediaObjectToMatch["ids"]
-        and mediaObjectToMatch["ids"]["tmdb"]
-    ):
-        result = __findInList(listToSearch, tmdb=mediaObjectToMatch["ids"]["tmdb"])
-    if (
-        result is None
-        and "ids" in mediaObjectToMatch
-        and "tvdb" in mediaObjectToMatch["ids"]
-        and mediaObjectToMatch["ids"]["tvdb"]
-    ):
-        result = __findInList(listToSearch, tvdb=mediaObjectToMatch["ids"]["tvdb"])
-
-    if matchByTitleAndYear:
-        # match by title and year it will result in movies with the same title and
-        # year to mismatch - but what should we do instead?
-        if (
-            result is None
-            and "title" in mediaObjectToMatch
-            and "year" in mediaObjectToMatch
-        ):
-            result = __findInList(
-                listToSearch,
-                title=mediaObjectToMatch["title"],
-                year=mediaObjectToMatch["year"],
-            )
-        # match only by title, as some items don't have a year on retrak
-        elif result is None and "title" in mediaObjectToMatch:
-            result = __findInList(listToSearch, title=mediaObjectToMatch["title"])
-
-    return result
+                keys.append(("title", str(media["title"])))
+        return next((self._index[k] for k in keys if k in self._index), None)
 
 
 def regex_tvshow(label: str) -> Tuple[str, int, int]:
@@ -170,49 +132,6 @@ def regex_year(title: str) -> Tuple[str, str]:
         return "", ""
 
 
-def findMovieMatchInList(id: str, listToMatch: Dict, idType: str) -> Dict:
-    return next(
-        (
-            item.to_dict()
-            for key, item in list(listToMatch.items())
-            if any(idType in key for key, value in item.keys if str(value) == str(id))
-        ),
-        {},
-    )
-
-
-def findShowMatchInList(id: str, listToMatch: Dict, idType: str) -> Dict:
-    return next(
-        (
-            item.to_dict()
-            for key, item in list(listToMatch.items())
-            if any(idType in key for key, value in item.keys if str(value) == str(id))
-        ),
-        {},
-    )
-
-
-def findSeasonMatchInList(id: str, seasonNumber: int, listToMatch: Dict, idType: str) -> Dict:
-    show = findShowMatchInList(id, listToMatch, idType)
-    logger.debug("findSeasonMatchInList %s" % show)
-    if "seasons" in show:
-        for season in show["seasons"]:
-            if season["number"] == seasonNumber:
-                return season
-
-    return {}
-
-
-def findEpisodeMatchInList(id: str, seasonNumber: int, episodeNumber: int, list_data: Dict, idType: str) -> Dict:
-    season = findSeasonMatchInList(id, seasonNumber, list_data, idType)
-    if season:
-        for episode in season["episodes"]:
-            if episode["number"] == episodeNumber:
-                return episode
-
-    return {}
-
-
 def convertDateTimeToUTC(toConvert: Optional[str]) -> Optional[str]:
     if toConvert:
         dateFormat = "%Y-%m-%d %H:%M:%S"
@@ -224,11 +143,11 @@ def convertDateTimeToUTC(toConvert: Optional[str]) -> Optional[str]:
         try:
             local = naive.replace(tzinfo=tzlocal())
             utc = local.astimezone(tzutc())
-        except ValueError:
+        except (ValueError, OverflowError, OSError):
             logger.debug(
                 "convertDateTimeToUTC() ValueError: movie/show was collected/watched outside of the unix timespan. Fallback to datetime utcnow"
             )
-            utc = datetime.utcnow()
+            utc = datetime.now(tzutc())
         return str(utc)
     else:
         return toConvert
@@ -241,7 +160,7 @@ def convertUtcToDateTime(toConvert: Optional[str]) -> Optional[str]:
             naive = dateutil.parser.parse(toConvert)
             utc = naive.replace(tzinfo=tzutc())
             local = utc.astimezone(tzlocal())
-        except ValueError:
+        except (ValueError, OverflowError, OSError):
             logger.debug(
                 "convertUtcToDateTime() ValueError: movie/show was collected/watched outside of the unix timespan. Fallback to datetime now"
             )
@@ -279,21 +198,6 @@ def guessBestReTrakId(id: str, type: str) -> Tuple[Dict, str]:
         data["slug"] = id
         id_type = "slug"
     return data, id_type
-
-
-def best_id(ids: Dict, type: str) -> Tuple[str, str]:
-    if "trakt" in ids:
-        return ids["trakt"], "trakt"
-    elif "imdb" in ids and isMovie(type):
-        return ids["imdb"], "imdb"
-    elif "tmdb" in ids:
-        return ids["tmdb"], "tmdb"
-    elif "tvdb" in ids:
-        return ids["tvdb"], "tvdb"
-    elif "tvrage" in ids:
-        return ids["tvrage"], "tvrage"
-    elif "slug" in ids:
-        return ids["slug"], "slug"
 
 
 def checkExcludePath(excludePath: str, excludePathEnabled: bool, fullpath: str, x: int) -> bool:
@@ -354,9 +258,10 @@ def compareMovies(
     rating: bool = False,
 ) -> List:
     movies = []
+    index = MediaIndex(movies_col2)
     for movie_col1 in movies_col1:
         if movie_col1:
-            movie_col2 = findMediaObject(movie_col1, movies_col2, matchByTitleAndYear)
+            movie_col2 = index.find(movie_col1, matchByTitleAndYear)
             # logger.debug("movie_col1 %s" % movie_col1)
             # logger.debug("movie_col2 %s" % movie_col2)
 
@@ -399,13 +304,12 @@ def compareShows(
     shows_col1: Dict, shows_col2: Dict, matchByTitleAndYear: bool, rating: bool = False, restrict: bool = False
 ) -> Dict:
     shows = []
+    index = MediaIndex(shows_col2["shows"])
     # logger.debug("shows_col1 %s" % shows_col1)
     # logger.debug("shows_col2 %s" % shows_col2)
     for show_col1 in shows_col1["shows"]:
         if show_col1:
-            show_col2 = findMediaObject(
-                show_col1, shows_col2["shows"], matchByTitleAndYear
-            )
+            show_col2 = index.find(show_col1, matchByTitleAndYear)
             # logger.debug("show_col1 %s" % show_col1)
             # logger.debug("show_col2 %s" % show_col2)
 
@@ -464,13 +368,13 @@ def compareEpisodes(
     rating: bool = False,
 ) -> Dict:
     shows = []
+    index = MediaIndex(shows_col2["shows"])
+    collectedIndex = MediaIndex(collected["shows"]) if collected else None
     # logger.debug("epi shows_col1 %s" % shows_col1)
     # logger.debug("epi shows_col2 %s" % shows_col2)
     for show_col1 in shows_col1["shows"]:
         if show_col1:
-            show_col2 = findMediaObject(
-                show_col1, shows_col2["shows"], matchByTitleAndYear
-            )
+            show_col2 = index.find(show_col1, matchByTitleAndYear)
             # logger.debug("show_col1 %s" % show_col1)
             # logger.debug("show_col2 %s" % show_col2)
 
@@ -506,39 +410,26 @@ def compareEpisodes(
                                     ]
                                 season_diff[season] = eps
                         elif rating:
-                            t = list(set(a).intersection(set(b)))
-                            if len(t) > 0:
-                                eps = {}
-                                for ep in t:
-                                    if (
-                                        "rating" in a[ep]
-                                        and a[ep]["rating"] != 0
-                                        and season_col2[season][ep]["rating"] == 0
-                                    ):
+                            eps = {}
+                            for ep in a:
+                                if not a[ep].get("rating"):
+                                    continue
+                                if ep not in b:
+                                    if not restrict:
                                         eps[ep] = a[ep]
-                                        if (
-                                            "episodeid"
-                                            in season_col2[season][ep]["ids"]
-                                        ):
-                                            if "ids" in eps:
-                                                eps[ep]["ids"]["episodeid"] = (
-                                                    season_col2[season][ep]["ids"][
-                                                        "episodeid"
-                                                    ]
-                                                )
-                                            else:
-                                                eps[ep]["ids"] = {
-                                                    "episodeid": season_col2[season][
-                                                        ep
-                                                    ]["ids"]["episodeid"]
-                                                }
-                                if len(eps) > 0:
-                                    season_diff[season] = eps
+                                elif not b[ep].get("rating"):
+                                    eps[ep] = a[ep]
+                                    if "episodeid" in b[ep]["ids"]:
+                                        eps[ep].setdefault("ids", {})["episodeid"] = (
+                                            b[ep]["ids"]["episodeid"]
+                                        )
+                            if eps:
+                                season_diff[season] = eps
                         elif len(diff) > 0:
                             if restrict:
                                 # get all the episodes that we have in Kodi, watched or not - update kodi
-                                collectedShow = findMediaObject(
-                                    show_col1, collected["shows"], matchByTitleAndYear
+                                collectedShow = collectedIndex.find(
+                                    show_col1, matchByTitleAndYear
                                 )
                                 # logger.debug("collected %s" % collectedShow)
                                 collectedSeasons = __getEpisodes(
@@ -577,9 +468,10 @@ def compareEpisodes(
                                 if len(eps) > 0:
                                     season_diff[season] = eps
                     else:
-                        if not restrict and not rating:
-                            if len(a) > 0:
-                                season_diff[season] = a
+                        if rating:
+                            a = {ep: a[ep] for ep in a if a[ep].get("rating")}
+                        if not restrict and len(a) > 0:
+                            season_diff[season] = a
                 # logger.debug("season_diff %s" % season_diff)
                 if len(season_diff) > 0:
                     # logger.debug("Season_diff")
@@ -671,19 +563,10 @@ def __getEpisodes(seasons: List) -> Dict:
 
 
 def checkIfNewVersion(old: str, new: str) -> bool:
-    # Check if old is empty, it might be the first time we check
-    if old == "":
-        return True
-    # Major
-    if old[0] < new[0]:
-        return True
-    # Minor
-    if old[1] < new[1]:
-        return True
-    # Revision
-    if old[2] < new[2]:
-        return True
-    return False
+    def parse(version: str) -> List[int]:
+        return [int(n) for n in re.findall(r"\d+", version)[:3]]
+
+    return parse(old) < parse(new)
 
 
 def _to_sec(timedelta_string: str, factors: Tuple[int, ...] = (1, 60, 3600, 86400)) -> float:
@@ -695,8 +578,6 @@ def _to_sec(timedelta_string: str, factors: Tuple[int, ...] = (1, 60, 3600, 8640
 
 
 def _fuzzyMatch(string1: str, string2: str, match_percent: float = 55.0) -> bool:
-    s = difflib.SequenceMatcher(None, string1, string2)
-    s.find_longest_match(0, len(string1), 0, len(string2))
     return (
         difflib.SequenceMatcher(None, string1, string2).ratio() * 100
     ) >= match_percent

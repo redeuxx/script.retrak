@@ -7,32 +7,58 @@ import logging
 from typing import Dict, List, Optional, Any
 from resources.lib import utilities
 from resources.lib import kodiUtilities
-import math
 from resources.lib.rating import ratingCheck
+from resources.lib.retrakapi import ReTrakError
 
 logger = logging.getLogger(__name__)
 
+MOVIE_FIELDS = [
+    "uniqueid",
+    "imdbnumber",
+    "title",
+    "year",
+    "file",
+    "lastplayed",
+    "playcount",
+]
+EPISODE_FIELDS = [
+    "showtitle",
+    "season",
+    "episode",
+    "tvshowid",
+    "uniqueid",
+    "file",
+    "playcount",
+]
+
+# seconds
+PVR_SETTLE_TIME = 10
+# seconds, for videos of an unknown length
+DEFAULT_DURATIONS = {"movie": 90 * 60, "episode": 30 * 60}
+
 
 class Scrobbler:
-    traktapi: Any = None
-    isPlaying: bool = False
-    isPaused: bool = False
-    stopScrobbler: bool = False
-    isPVR: bool = False
-    isMultiPartEpisode: bool = False
-    lastMPCheck: float = 0
-    curMPEpisode: int = 0
-    videoDuration: float = 1
-    watchedTime: float = 0
-    pausedAt: float = 0
-    curVideo: Optional[Dict] = None
-    curVideoInfo: Optional[Dict] = None
-    playlistIndex: int = 0
-    traktShowSummary: Optional[Dict] = None
-    videosToRate: List[Dict] = []
-
     def __init__(self, api: Any) -> None:
-        self.traktapi = api
+        self.retrakapi = api
+        self.__reset()
+
+    def __reset(self) -> None:
+        self.isPlaying: bool = False
+        self.isPaused: bool = False
+        self.stopScrobbler: bool = False
+        self.isPVR: bool = False
+        self.isMultiPartEpisode: bool = False
+        self.lastMPCheck: float = 0
+        self.pvrChangedAt: float = 0
+        self.curMPEpisode: int = 0
+        self.videoDuration: float = 1
+        self.watchedTime: float = 0
+        self.pausedAt: float = 0
+        self.curVideo: Dict = {}
+        self.curVideoInfo: Optional[Dict] = None
+        self.playlistIndex: int = 0
+        self.retrakShowSummary: Dict = {}
+        self.videosToRate: List[Dict] = []
 
     def _currentEpisode(self, watchedPercent: float, episodeCount: int) -> int:
         split = 100 / episodeCount
@@ -42,417 +68,288 @@ class Scrobbler:
         return 0
 
     def transitionCheck(self, isSeek: bool = False) -> None:
-        if not xbmc.Player().isPlayingVideo():
+        if not self.isPlaying or not xbmc.Player().isPlayingVideo():
             return
 
-        if self.isPlaying:
-            t = xbmc.Player().getTime()
-            position = xbmc.PlayList(xbmc.PLAYLIST_VIDEO).getposition()
-            if self.isPVR:
-                if self.stopScrobbler:
-                    self.stopScrobbler = False
-                    self.lastMPCheck = time.time() + 600  # 10min transition sleep
-                    self.__scrobble("stop")
-                    return
-                self.watchedTime = utilities._to_sec(
-                    xbmc.getInfoLabel("PVR.EpgEventElapsedTime(hh:mm:ss)")
-                )
-                self.videoDuration = int(
-                    utilities._to_sec(
-                        xbmc.getInfoLabel("PVR.EpgEventDuration(hh:mm:ss)")
-                    )
-                )
-            elif self.playlistIndex == position:
+        if self.isPVR:
+            if self.stopScrobbler:
+                self.stopScrobbler = False
+                self.lastMPCheck = time.time() + 600  # 10min transition sleep
+                self.__stopWrongEpisode()
+                return
+            self.__checkPVRProgramme()
+            return
+
+        t = xbmc.Player().getTime()
+        position = xbmc.PlayList(xbmc.PLAYLIST_VIDEO).getposition()
+        if self.playlistIndex != position:
+            logger.debug(
+                "Current playlist item changed! Not updating time! (%d -> %d)"
+                % (self.playlistIndex, position)
+            )
+            return
+
+        previous = self.watchedTime
+        self.watchedTime = t
+        if self.isMultiPartEpisode:
+            epIndex = self._currentEpisode(
+                self.__calculateWatchedPercent(), self.curVideo["multi_episode_count"]
+            )
+            if self.curMPEpisode != epIndex:
+                # the part that was left ends where it was last seen, not at the
+                # position that was seeked to
+                self.watchedTime = previous
+                self.__scrobble("stop")
+                self.__addVideoToRate()
                 self.watchedTime = t
-            else:
-                logger.debug(
-                    "Current playlist item changed! Not updating time! (%d -> %d)"
-                    % (self.playlistIndex, position)
+                self.curMPEpisode = epIndex
+                self.__setVideoInfo()
+                logger.debug("Multi episode transition - call start for next episode")
+                self.__start()
+        elif isSeek:
+            self.__scrobble("start")
+
+    def __stopWrongEpisode(self) -> None:
+        # no progress keeps it out of the history
+        self.watchedTime = 0
+        self.__scrobble("stop")
+        self.curVideoInfo = None
+
+    def __updatePVRTimes(self) -> None:
+        self.watchedTime = utilities._to_sec(
+            xbmc.getInfoLabel("PVR.EpgEventElapsedTime(hh:mm:ss)")
+        )
+        self.videoDuration = utilities._to_sec(
+            xbmc.getInfoLabel("PVR.EpgEventDuration(hh:mm:ss)")
+        )
+
+    def __checkPVRProgramme(self) -> None:
+        previous = (self.watchedTime, self.videoDuration)
+        self.__updatePVRTimes()
+        current = (self.watchedTime, self.videoDuration)
+        # do transition check every minute, or when the times are of another programme
+        changed = current[0] < previous[0] or current[1] != previous[1]
+        if not changed:
+            self.pvrChangedAt = 0
+            if time.time() <= self.lastMPCheck + 60:
+                return
+        self.lastMPCheck = time.time()
+
+        activePlayers = kodiUtilities.kodiJsonRequest(
+            {"jsonrpc": "2.0", "method": "Player.GetActivePlayers", "id": 1}
+        )
+        logger.debug("Scrobble - activePlayers: %s" % activePlayers)
+        if not activePlayers:
+            return
+        result = kodiUtilities.kodiJsonRequest(
+            {
+                "jsonrpc": "2.0",
+                "method": "Player.GetItem",
+                "params": {"playerid": int(activePlayers[0]["playerid"])},
+                "id": 1,
+            }
+        )
+        if not result:
+            return
+        logger.debug("Scrobble - %s" % result)
+        curVideo = kodiUtilities.getInfoLabelDetails(result)[1]
+        curVideo.pop("action", None)
+        if curVideo == self.curVideo:
+            # the names can follow later than the times, look again for a while
+            if changed:
+                self.pvrChangedAt = self.pvrChangedAt or time.time()
+                if time.time() - self.pvrChangedAt < PVR_SETTLE_TIME:
+                    self.watchedTime, self.videoDuration = previous
+                    return
+            self.pvrChangedAt = 0
+        else:
+            self.pvrChangedAt = 0
+            logger.debug("Scrobble PVR transition")
+            self.watchedTime, self.videoDuration = previous
+            self.__scrobble("stop")
+            self.watchedTime, self.videoDuration = current
+            self.lastMPCheck = time.time()
+            self.curVideo = curVideo
+            self.__setVideoInfo()
+            self.__scrobble("start")
+
+    def __setVideoInfo(self) -> None:
+        """Find out what to send to ReTrak for the current video"""
+        self.curVideoInfo = None
+        self.retrakShowSummary = {}
+        video = self.curVideo
+        media_type = video.get("type")
+
+        if utilities.isMovie(media_type):
+            if "id" in video:
+                details = kodiUtilities.getMovieDetailsFromKodi(
+                    video["id"], MOVIE_FIELDS
+                )
+                if details:
+                    self.curVideoInfo = kodiUtilities.kodiRpcToReTrakMediaObject(
+                        "movie", details
+                    )
+            elif video.get("video_ids") or ("title" in video and "year" in video):
+                self.curVideoInfo = {
+                    "ids": video.get("video_ids") or {},
+                    "title": video.get("title"),
+                    "year": video.get("year"),
+                }
+
+        elif utilities.isEpisode(media_type):
+            if "id" in video:
+                episode_id = video["id"]
+                if self.isMultiPartEpisode:
+                    episode_id = video["multi_episode_data"][self.curMPEpisode]
+                details = kodiUtilities.getEpisodeDetailsFromKodi(
+                    episode_id, EPISODE_FIELDS
+                )
+                if details:
+                    self.retrakShowSummary = self.__showSummary(
+                        details["showtitle"], details.get("year"), details["show_ids"]
+                    )
+                    self.curVideoInfo = kodiUtilities.kodiRpcToReTrakMediaObject(
+                        "episode", details
+                    )
+            elif (
+                (video.get("video_ids") or "title" in video)
+                and video.get("season", -1) >= 0
+                and video.get("episode", -1) >= 0
+            ):
+                self.curVideoInfo = {
+                    "title": video.get("title"),
+                    "season": video["season"],
+                    "number": video["episode"],
+                }
+                self.retrakShowSummary = self.__showSummary(
+                    video.get("showtitle") or "",
+                    video.get("year"),
+                    video.get("video_ids"),
                 )
 
-            # do transition check every minute
-            if (time.time() > (self.lastMPCheck + 60)) or isSeek:
-                self.lastMPCheck = time.time()
-                watchedPercent = self.__calculateWatchedPercent()
+        logger.debug(
+            "Type: %s, curVideoInfo: %s, retrakShowSummary: %s"
+            % (media_type, self.curVideoInfo, self.retrakShowSummary)
+        )
 
-                if "id" in self.curVideo and self.isMultiPartEpisode:
-                    epIndex = self._currentEpisode(
-                        watchedPercent, self.curVideo["multi_episode_count"]
-                    )
-                    if self.curMPEpisode != epIndex:
-                        response = self.__scrobble("stop")
-                        if response is not None:
-                            logger.debug("Scrobble response: %s" % str(response))
-                            self.videosToRate.append(self.curVideoInfo)
-                            # update current information
-                            self.curMPEpisode = epIndex
-                            episode_details = kodiUtilities.getEpisodeDetailsFromKodi(
-                                self.curVideo["multi_episode_data"][
-                                    self.curMPEpisode
-                                ],
-                                [
-                                    "showtitle",
-                                    "season",
-                                    "episode",
-                                    "tvshowid",
-                                    "uniqueid",
-                                    "file",
-                                    "playcount",
-                                ],
-                            )
-                            if episode_details:
-                                self.curVideoInfo = kodiUtilities.kodiRpcToTraktMediaObject(
-                                    "episode", episode_details
-                                )
-                            else:
-                                self.curVideoInfo = None
-
-                            logger.debug(
-                                "Multi episode transition - call start for next episode"
-                            )
-                            response = self.__scrobble("start")
-                            self.__preFetchUserRatings(response)
-
-                elif self.isPVR:
-                    activePlayers = kodiUtilities.kodiJsonRequest(
-                        {"jsonrpc": "2.0", "method": "Player.GetActivePlayers", "id": 1}
-                    )
-                    logger.debug("Scrobble - activePlayers: %s" % activePlayers)
-                    playerId = int(activePlayers[0]["playerid"])
-                    logger.debug("Scrobble - Doing Player.GetItem kodiJsonRequest")
-                    result = kodiUtilities.kodiJsonRequest(
-                        {
-                            "jsonrpc": "2.0",
-                            "method": "Player.GetItem",
-                            "params": {"playerid": playerId},
-                            "id": 1,
-                        }
-                    )
-                    if result:
-                        logger.debug("Scrobble - %s" % result)
-                        type, curVideo = kodiUtilities.getInfoLabelDetails(result)
-                        if curVideo != self.curVideo:
-                            response = self.__scrobble("stop")
-                            if response is not None:
-                                logger.debug("Scrobble response: %s" % str(response))
-                                logger.debug("Scrobble PVR transition")
-                                # update current information
-                                self.curVideo = curVideo
-                                if utilities.isMovie(self.curVideo["type"]):
-                                    if (
-                                        "title" in self.curVideo
-                                        and "year" in self.curVideo
-                                    ):
-                                        self.curVideoInfo = {
-                                            "title": self.curVideo["title"],
-                                            "year": self.curVideo["year"],
-                                        }
-                                    else:
-                                        logger.debug(
-                                            "Scrobble Couldn't set curVideoInfo for movie type"
-                                        )
-                                    logger.debug(
-                                        "Scrobble Movie type, curVideoInfo: %s"
-                                        % self.curVideoInfo
-                                    )
-
-                                elif utilities.isEpisode(self.curVideo["type"]):
-                                    if (
-                                        "title" in self.curVideo
-                                        and "season" in self.curVideo
-                                        and "episode" in self.curVideo
-                                    ):
-                                        self.curVideoInfo = {
-                                            "title": self.curVideo["title"],
-                                            "season": self.curVideo["season"],
-                                            "number": self.curVideo["episode"],
-                                        }
-
-                                        title, year = utilities.regex_year(
-                                            self.curVideo["showtitle"]
-                                        )
-                                        if not year:
-                                            self.traktShowSummary = {
-                                                "title": self.curVideo["showtitle"]
-                                            }
-                                        else:
-                                            self.traktShowSummary = {
-                                                "title": title,
-                                                "year": year,
-                                            }
-
-                                        if "year" in self.curVideo:
-                                            self.traktShowSummary[
-                                                "year"
-                                            ] = self.curVideo["year"]
-                                else:
-                                    logger.debug(
-                                        "Scrobble Couldn't set curVideoInfo/traktShowSummary for episode type"
-                                    )
-                                logger.debug(
-                                    "Scrobble Episode type, curVideoInfo: %s"
-                                    % self.curVideoInfo
-                                )
-                                logger.debug(
-                                    "Scrobble Episode type, traktShowSummary: %s"
-                                    % self.traktShowSummary
-                                )
-                                response = self.__scrobble("start")
-
-                elif isSeek:
-                    self.__scrobble("start")
+    @staticmethod
+    def __showSummary(showtitle: str, year: Any, ids: Optional[Dict]) -> Dict:
+        title, title_year = utilities.regex_year(showtitle)
+        return {
+            "title": title or showtitle,
+            "year": title_year or year,
+            "ids": ids or {},
+        }
 
     def playbackStarted(self, data: Dict) -> None:
         logger.debug("playbackStarted(data: %s)" % data)
         if not data:
             return
-        self.curVideo = data
-        self.curVideoInfo = None
-        self.videosToRate = []
+        self.__reset()
 
         if (
             not kodiUtilities.getSettingAsBool("scrobble_fallback")
-            and "id" not in self.curVideo
-            and "video_ids" not in self.curVideo
+            and "id" not in data
+            and "video_ids" not in data
         ):
-            logger.debug("Aborting scrobble to avoid fallback: %s" % (self.curVideo))
+            logger.debug("Aborting scrobble to avoid fallback: %s" % data)
             return
 
-        if "type" in self.curVideo:
-            logger.debug("Watching: %s" % self.curVideo["type"])
-            if not xbmc.Player().isPlayingVideo():
-                logger.debug("Suddenly stopped watching item")
-                return
-            # Wait for possible silent seek (caused by resuming)
-            xbmc.sleep(1000)
-            try:
-                self.isPVR = xbmc.getCondVisibility(
-                    "Pvr.IsPlayingTv"
-                ) | xbmc.Player().getPlayingFile().startswith("pvr://")
+        if "type" not in data:
+            return
+        logger.debug("Watching: %s" % data["type"])
+        if not xbmc.Player().isPlayingVideo():
+            logger.debug("Suddenly stopped watching item")
+            return
+        # Wait for possible silent seek (caused by resuming)
+        xbmc.sleep(1000)
+        try:
+            self.isPVR = xbmc.getCondVisibility(
+                "Pvr.IsPlayingTv"
+            ) or xbmc.Player().getPlayingFile().startswith("pvr://")
+            if self.isPVR:
+                self.__updatePVRTimes()
+            else:
                 self.watchedTime = xbmc.Player().getTime()
-                self.videoDuration = 0
-                if self.isPVR:
-                    self.watchedTime = utilities._to_sec(
-                        xbmc.getInfoLabel("PVR.EpgEventElapsedTime(hh:mm:ss)")
-                    )
-                    self.videoDuration = int(
-                        utilities._to_sec(
-                            xbmc.getInfoLabel("PVR.EpgEventDuration(hh:mm:ss)")
-                        )
-                    )
-                else:
-                    self.videoDuration = xbmc.Player().getTotalTime()
-            except Exception as e:
-                logger.debug("Suddenly stopped watching item: %s" % str(e))
-                self.curVideo = None
-                return
+                self.videoDuration = xbmc.Player().getTotalTime()
+        except Exception as e:
+            logger.debug("Suddenly stopped watching item: %s" % str(e))
+            self.__reset()
+            return
 
-            if self.videoDuration == 0:
-                if utilities.isMovie(self.curVideo["type"]):
-                    self.videoDuration = 90
-                elif utilities.isEpisode(self.curVideo["type"]):
-                    self.videoDuration = 30
-                else:
-                    self.videoDuration = 1
+        if self.videoDuration <= 0:
+            self.videoDuration = DEFAULT_DURATIONS.get(data["type"], 1)
 
-            self.playlistIndex = xbmc.PlayList(xbmc.PLAYLIST_VIDEO).getposition()
+        self.curVideo = data
+        self.playlistIndex = xbmc.PlayList(xbmc.PLAYLIST_VIDEO).getposition()
+        if data.get("multi_episode_count", 0) > 1:
+            self.isMultiPartEpisode = True
+            # playback may have been resumed in a later part
+            self.curMPEpisode = self._currentEpisode(
+                self.__calculateWatchedPercent(), data["multi_episode_count"]
+            )
 
-            self.isMultiPartEpisode = False
-            if utilities.isMovie(self.curVideo["type"]):
-                if "id" in self.curVideo:
-                    movieDetailsKodi = kodiUtilities.getMovieDetailsFromKodi(
-                        self.curVideo["id"],
-                        [
-                            "uniqueid",
-                            "imdbnumber",
-                            "title",
-                            "year",
-                            "file",
-                            "lastplayed",
-                            "playcount",
-                        ],
-                    )
-                    if movieDetailsKodi:
-                        self.curVideoInfo = kodiUtilities.kodiRpcToTraktMediaObject(
-                            "movie", movieDetailsKodi
-                        )
-                    else:
-                        self.curVideoInfo = None
-                elif "video_ids" in self.curVideo:
-                    self.curVideoInfo = {"ids": self.curVideo["video_ids"]}
-                elif "title" in self.curVideo and "year" in self.curVideo:
-                    self.curVideoInfo = {
-                        "title": self.curVideo["title"],
-                        "year": self.curVideo["year"],
-                    }
-                else:
-                    logger.debug("Couldn't set curVideoInfo for movie type")
-                logger.debug("Movie type, curVideoInfo: %s" % self.curVideoInfo)
+        self.__setVideoInfo()
+        if not self.curVideoInfo and not self.isPVR:
+            logger.debug("Not enough information to scrobble, aborting.")
+            self.__reset()
+            return
 
-            elif utilities.isEpisode(self.curVideo["type"]):
-                if "id" in self.curVideo:
-                    episodeDetailsKodi = kodiUtilities.getEpisodeDetailsFromKodi(
-                        self.curVideo["id"],
-                        [
-                            "showtitle",
-                            "season",
-                            "episode",
-                            "tvshowid",
-                            "uniqueid",
-                            "file",
-                            "playcount",
-                        ],
-                    )
-                    if episodeDetailsKodi:
-                        title, year = utilities.regex_year(episodeDetailsKodi["showtitle"])
-                        if not year:
-                            self.traktShowSummary = {
-                                "title": episodeDetailsKodi["showtitle"],
-                                "year": episodeDetailsKodi.get("year"),
-                            }
-                        else:
-                            self.traktShowSummary = {"title": title, "year": year}
-                        if "show_ids" in episodeDetailsKodi:
-                            self.traktShowSummary["ids"] = episodeDetailsKodi["show_ids"]
-                        self.curVideoInfo = kodiUtilities.kodiRpcToTraktMediaObject(
-                            "episode", episodeDetailsKodi
-                        )
-                    else:
-                        self.curVideoInfo = None
-                    if not self.curVideoInfo:  # getEpisodeDetailsFromKodi was empty
-                        logger.debug(
-                            "Episode details from Kodi was empty, ID (%d) seems invalid, aborting further scrobbling of this episode."
-                            % self.curVideo["id"]
-                        )
-                        self.curVideo = None
-                        self.isPlaying = False
-                        self.watchedTime = 0
-                        return
-                elif (
-                    "video_ids" in self.curVideo
-                    and "season" in self.curVideo
-                    and "episode" in self.curVideo
-                ):
-                    self.curVideoInfo = {
-                        "season": self.curVideo["season"],
-                        "number": self.curVideo["episode"],
-                    }
-                    self.traktShowSummary = {"ids": self.curVideo["video_ids"]}
-                elif (
-                    "title" in self.curVideo
-                    and "season" in self.curVideo
-                    and "episode" in self.curVideo
-                ):
-                    self.curVideoInfo = {
-                        "title": self.curVideo["title"],
-                        "season": self.curVideo["season"],
-                        "number": self.curVideo["episode"],
-                    }
+        self.isPlaying = True
+        self.__start()
 
-                    title, year = utilities.regex_year(self.curVideo["showtitle"])
-                    if not year:
-                        self.traktShowSummary = {"title": self.curVideo["showtitle"]}
-                    else:
-                        self.traktShowSummary = {"title": title, "year": year}
+    def __start(self) -> None:
+        """Send the start of a video, and get what is needed to rate it at the end"""
+        if not self.curVideoInfo:
+            return
+        media_type = self.curVideo["type"]
+        summary = None
+        if kodiUtilities.getSettingAsBool("scrobble_%s" % media_type):
+            summary = (self.__scrobble("start") or {}).get(media_type)
 
-                    if "year" in self.curVideo:
-                        self.traktShowSummary["year"] = self.curVideo["year"]
-                else:
-                    logger.debug(
-                        "Couldn't set curVideoInfo/traktShowSummary for episode type"
-                    )
-
-                if (
-                    "multi_episode_count" in self.curVideo
-                    and self.curVideo["multi_episode_count"] > 1
-                ):
-                    self.isMultiPartEpisode = True
-
-                logger.debug("Episode type, curVideoInfo: %s" % self.curVideoInfo)
-                logger.debug(
-                    "Episode type, traktShowSummary: %s" % self.traktShowSummary
+        # live programmes are not rated
+        if self.isPVR or not kodiUtilities.getSettingAsBool("rate_%s" % media_type):
+            return
+        logger.debug("Rating is enabled, pre-fetching summary information.")
+        if not summary:
+            if utilities.isMovie(media_type):
+                summary = self.retrakapi.getSummary(media_type, self.curVideoInfo)
+            else:
+                summary = self.retrakapi.getSummary(
+                    media_type,
+                    self.retrakShowSummary,
+                    self.curVideoInfo["season"],
+                    self.curVideoInfo["number"],
                 )
+        if not summary:
+            return
+        try:
+            rating = self.retrakapi.getRating(media_type, summary["item_id"])
+        except ReTrakError as ex:
+            logger.warning("Could not get the current rating: %s" % ex)
+            return
 
-            self.isPlaying = True
-            self.isPaused = False
+        self.curVideoInfo["item_id"] = summary["item_id"]
+        self.curVideoInfo["user_rating"] = rating
+        for key in ("title", "year"):
+            self.curVideoInfo[key] = summary.get(key) or self.curVideoInfo.get(key)
+        if "id" in self.curVideo:
+            if utilities.isMovie(media_type):
+                self.curVideoInfo["movieid"] = self.curVideo["id"]
+            elif self.isMultiPartEpisode:
+                self.curVideoInfo["episodeid"] = self.curVideo["multi_episode_data"][
+                    self.curMPEpisode
+                ]
+            else:
+                self.curVideoInfo["episodeid"] = self.curVideo["id"]
 
-            result = {}
-            if kodiUtilities.getSettingAsBool(
-                "scrobble_movie"
-            ) or kodiUtilities.getSettingAsBool("scrobble_episode"):
-                result = self.__scrobble("start")
-            elif (
-                kodiUtilities.getSettingAsBool("rate_movie")
-                and utilities.isMovie(self.curVideo["type"])
-                and "ids" in self.curVideoInfo
-            ):
-                best_id, id_type = utilities.best_id(
-                    self.curVideoInfo["ids"], self.curVideo["type"]
-                )
-                result = {"movie": self.traktapi.getMovieSummary(best_id).to_dict()}
-            elif (
-                kodiUtilities.getSettingAsBool("rate_episode")
-                and utilities.isEpisode(self.curVideo["type"])
-                and "ids" in self.traktShowSummary
-            ):
-                best_id, id_type = utilities.best_id(
-                    self.traktShowSummary["ids"], self.curVideo["type"]
-                )
-                result = {
-                    "show": self.traktapi.getShowSummary(best_id).to_dict(),
-                    "episode": self.traktapi.getEpisodeSummary(
-                        best_id,
-                        self.curVideoInfo["season"],
-                        self.curVideoInfo["number"],
-                    ).to_dict(),
-                }
-                result["episode"]["season"] = self.curVideoInfo["season"]
-
-            if result and "id" in self.curVideo:
-                if utilities.isMovie(self.curVideo["type"]) and "movie" in result:
-                    result["movie"]["movieid"] = self.curVideo["id"]
-                elif utilities.isEpisode(self.curVideo["type"]) and "episode" in result:
-                    result["episode"]["episodeid"] = self.curVideo["id"]
-
-            self.__preFetchUserRatings(result)
-
-    def __preFetchUserRatings(self, result: Dict) -> None:
-        if result:
-            if (
-                utilities.isMovie(self.curVideo["type"])
-                and kodiUtilities.getSettingAsBool("rate_movie")
-                and "movie" in result
-            ):
-                # pre-get summary information, for faster rating dialog.
-                logger.debug(
-                    "Movie rating is enabled, pre-fetching summary information."
-                )
-                self.curVideoInfo = result["movie"]
-                self.curVideoInfo["user"] = {
-                    "ratings": self.traktapi.getMovieRatingForUser(
-                        result["movie"]["ids"]["trakt"], "trakt"
-                    )
-                }
-            elif (
-                utilities.isEpisode(self.curVideo["type"])
-                and kodiUtilities.getSettingAsBool("rate_episode")
-                and "episode" in result
-                and "show" in result
-            ):
-                # pre-get summary information, for faster rating dialog.
-                logger.debug(
-                    "Episode rating is enabled, pre-fetching summary information."
-                )
-                self.curVideoInfo = result["episode"]
-                self.curVideoInfo["user"] = {
-                    "ratings": self.traktapi.getEpisodeRatingForUser(
-                        result["show"]["ids"]["trakt"],
-                        self.curVideoInfo["season"],
-                        self.curVideoInfo["number"],
-                        "trakt",
-                    )
-                }
-            logger.debug("Pre-Fetch result: %s; Info: %s" % (result, self.curVideoInfo))
+    def __addVideoToRate(self) -> None:
+        info = self.curVideoInfo
+        # seeking back and forth can play a part more than once
+        if info and info.get("item_id") not in [
+            video.get("item_id") for video in self.videosToRate
+        ]:
+            self.videosToRate.append(info)
 
     def playbackResumed(self) -> None:
         if not self.isPlaying or self.isPVR:
@@ -460,8 +357,7 @@ class Scrobbler:
 
         logger.debug("playbackResumed()")
         if self.isPaused:
-            p = time.time() - self.pausedAt
-            logger.debug("Resumed after: %s" % str(p))
+            logger.debug("Resumed after: %s" % (time.time() - self.pausedAt))
             self.pausedAt = 0
             self.isPaused = False
             self.__scrobble("start")
@@ -484,152 +380,80 @@ class Scrobbler:
         self.transitionCheck(isSeek=True)
 
     def playbackEnded(self) -> None:
-        if not self.isPVR:
-            self.videosToRate.append(self.curVideoInfo)
         if not self.isPlaying:
             return
 
         logger.debug("playbackEnded()")
-        if not self.videosToRate and not self.isPVR:
-            logger.debug("Warning: Playback ended but video forgotten.")
-            return
-        self.isPlaying = False
-        self.stopScrobbler = False
-        if self.watchedTime != 0:
-            if "type" in self.curVideo:
+        try:
+            if self.stopScrobbler:
+                self.__stopWrongEpisode()
+            elif self.watchedTime != 0 and "type" in self.curVideo:
                 self.__scrobble("stop")
-                ratingCheck(
-                    self.curVideo["type"],
-                    self.videosToRate,
-                    self.watchedTime,
-                    self.videoDuration,
-                )
-            self.watchedTime = 0
-            self.isPVR = False
-            self.isMultiPartEpisode = False
-        self.videosToRate = []
-        self.curVideoInfo = None
-        self.curVideo = None
-        self.playlistIndex = 0
+                if not self.isPVR:
+                    self.__addVideoToRate()
+                    ratingCheck(
+                        self.curVideo["type"],
+                        self.videosToRate,
+                        self.watchedTime,
+                        self.videoDuration,
+                    )
+        finally:
+            self.__reset()
 
     def __calculateWatchedPercent(self) -> float:
-        # we need to floor this, so this calculation yields the same result as the playback progress calculation
-        floored = math.floor(self.videoDuration)
-        if floored != 0:
-            return (self.watchedTime / floored) * 100
-        else:
+        """Progress in the whole file"""
+        if self.videoDuration <= 0:
             return 0
+        return self.watchedTime / self.videoDuration * 100
 
     def __scrobble(self, status: str) -> Optional[Dict]:
         if not self.curVideoInfo:
-            return
+            return None
 
-        logger.debug("scrobble()")
-        scrobbleMovieOption = kodiUtilities.getSettingAsBool("scrobble_movie")
-        scrobbleEpisodeOption = kodiUtilities.getSettingAsBool("scrobble_episode")
+        media_type = self.curVideo["type"]
+        if not kodiUtilities.getSettingAsBool("scrobble_%s" % media_type):
+            return None
 
         watchedPercent = self.__calculateWatchedPercent()
-        if utilities.isMovie(self.curVideo["type"]) and scrobbleMovieOption:
-            response = self.traktapi.scrobbleMovie(
-                self.curVideoInfo, watchedPercent, status
-            )
-            if response is not None:
-                self.__scrobbleNotification(response)
-                logger.debug("Scrobble response: %s" % str(response))
-                return response
-            else:
-                logger.debug(
-                    "Failed to scrobble movie: %s | %s | %s"
-                    % (self.curVideoInfo, watchedPercent, status)
-                )
-
-        elif utilities.isEpisode(self.curVideo["type"]) and scrobbleEpisodeOption:
-            if self.isMultiPartEpisode:
-                logger.debug(
-                    "Multi-part episode, scrobbling part %d of %d."
-                    % (self.curMPEpisode + 1, self.curVideo["multi_episode_count"])
-                )
-                adjustedDuration = int(
-                    self.videoDuration / self.curVideo["multi_episode_count"]
-                )
-                watchedPercent = (
-                    (self.watchedTime - (adjustedDuration * self.curMPEpisode))
-                    / adjustedDuration
-                ) * 100
-
+        if self.isMultiPartEpisode:
+            count = self.curVideo["multi_episode_count"]
             logger.debug(
-                "scrobble sending show object: %s" % str(self.traktShowSummary)
+                "Multi-part episode, scrobbling part %d of %d."
+                % (self.curMPEpisode + 1, count)
             )
-            logger.debug("scrobble sending episode object: %s" % str(self.curVideoInfo))
-            response = self.traktapi.scrobbleEpisode(
-                self.traktShowSummary, self.curVideoInfo, watchedPercent, status
-            )
+            watchedPercent = watchedPercent * count - 100 * self.curMPEpisode
 
-            if kodiUtilities.getSettingAsBool("scrobble_secondary_title"):
+        response = self.retrakapi.scrobble(
+            media_type,
+            self.curVideoInfo,
+            watchedPercent,
+            status,
+            show=self.retrakShowSummary,
+        )
+        logger.debug("Scrobble %s response: %s" % (status, response))
+        if response is None:
+            return None
+
+        # Don't scrobble incorrect episode, episode numbers can differ from database.
+        # ie Aired vs. DVD order. Use fuzzy logic to match episode title.
+        if self.isPVR and utilities.isEpisode(media_type):
+            title = self.curVideoInfo.get("title")
+            found = response.get("episode", {}).get("title")
+            # without an episode name the title is that of the show
+            named = title and title != self.curVideo.get("showtitle")
+            if named and found and not utilities._fuzzyMatch(title, found, 50.0):
                 logger.debug(
-                    "[traktPlayer] Setting is enabled to try secondary show title, if necessary."
+                    "Scrobbled the wrong episode, stopping: %s != %s" % (title, found)
                 )
-                # If there is an empty response, the reason might be that the title we have isn't the actual show title,
-                # but rather an alternative title. To handle this case, call the Trakt search function.
-                if response is None:
-                    logger.debug(
-                        "Searching for show title: %s" % self.traktShowSummary["title"]
-                    )
-                    # This text query API is basically the same as searching on the website. Works with alternative
-                    # titles, unlike the scrobble function.
-                    newResp = self.traktapi.getTextQuery(
-                        self.traktShowSummary["title"], "show", None
-                    )
-                    if not newResp:
-                        logger.debug("Empty Response from getTextQuery, giving up")
-                    else:
-                        logger.debug(
-                            "Got Response from getTextQuery: %s" % str(newResp)
-                        )
-                        # We got something back. Have to assume the first show found is the right one; if there's more than
-                        # one, there's no way to know which to use. Pull the primary title from the response (and the year,
-                        # just because it's there).
-                        showObj = {"title": newResp[0].title, "year": newResp[0].year}
-                        logger.debug(
-                            "scrobble sending getTextQuery first show object: %s"
-                            % str(showObj)
-                        )
-                        # Now we can attempt the scrobble again, using the primary title this time.
-                        response = self.traktapi.scrobbleEpisode(
-                            showObj, self.curVideoInfo, watchedPercent, status
-                        )
+                self.stopScrobbler = status != "stop"
 
-            if response is not None:
-                # Don't scrobble incorrect episode, episode numbers can differ from database. ie Aired vs. DVD order. Use fuzzy logic to match episode title.
-                if self.isPVR and not utilities._fuzzyMatch(
-                    self.curVideoInfo["title"], response["episode"]["title"], 50.0
-                ):
-                    logger.debug(
-                        "scrobble sending incorrect scrobbleEpisode stopping: %sx%s - %s != %s"
-                        % (
-                            self.curVideoInfo["season"],
-                            self.curVideoInfo["number"],
-                            self.curVideoInfo["title"],
-                            response["episode"]["title"],
-                        )
-                    )
-                    self.stopScrobbler = True
+        self.__scrobbleNotification(response)
+        return response
 
-                self.__scrobbleNotification(response)
-                logger.debug("Scrobble response: %s" % str(response))
-                return response
-            else:
-                logger.debug(
-                    "Failed to scrobble episode: %s | %s | %s | %s"
-                    % (self.traktShowSummary, self.curVideoInfo, watchedPercent, status)
-                )
-
-    def __scrobbleNotification(self, info: Dict) -> None:
-        if not self.curVideoInfo:
-            return
-
+    def __scrobbleNotification(self, response: Dict) -> None:
         if kodiUtilities.getSettingAsBool("scrobble_notification"):
+            media_type = self.curVideo["type"]
             s = utilities.getFormattedItemName(
-                self.curVideo["type"], info[self.curVideo["type"]]
+                media_type, response.get(media_type) or self.curVideoInfo
             )
             kodiUtilities.notification(kodiUtilities.getString(32015), s)

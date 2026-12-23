@@ -3,7 +3,7 @@
 import logging
 import xbmcaddon
 from resources.lib import kodilogging
-from resources.lib.service import traktService
+from resources.lib.service import ReTrakService
 from resources.lib.utilities import createError, checkIfNewVersion
 from resources.lib.kodiUtilities import setSetting, getSetting
 
@@ -18,7 +18,7 @@ if checkIfNewVersion(str(getSetting('version')), str(__addonversion__)):
     setSetting('version', __addonversion__)
 
 try:
-    traktService().run()
+    ReTrakService().run()
 except Exception as ex:
     message = createError(ex)
     logger.fatal(message)

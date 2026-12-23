@@ -2,4 +2,4 @@
 #
 from typing import Any
 
-traktapi: Any = None
+retrakapi: Any = None

@@ -6,9 +6,7 @@ import xbmc
 import time
 import xbmcgui
 import re
-import urllib.request
 import urllib.parse
-import urllib.error
 
 from resources.lib import globals
 from resources.lib import sqlitequeue
@@ -17,19 +15,16 @@ from resources.lib import kodiUtilities
 from resources.lib.rating import rateMedia
 from resources.lib.scrobbler import Scrobbler
 from resources.lib.sync import Sync
-from resources.lib.traktapi import traktAPI
+from resources.lib.retrakapi import ReTrakAPI, ReTrakError
 
 logger = logging.getLogger(__name__)
 
 
-class traktService:
+class ReTrakService:
     scrobbler: Optional[Scrobbler] = None
     updateTagsThread: Optional[threading.Thread] = None
     syncThread: Optional[threading.Thread] = None
     dispatchQueue: sqlitequeue.SqliteQueue = sqlitequeue.SqliteQueue()
-
-    def __init__(self) -> None:
-        threading.Thread.name = "trakt"
 
     def _dispatchQueue(self, data: Dict) -> None:
         logger.debug("Queuing for dispatch: %s" % data)
@@ -56,8 +51,8 @@ class traktService:
                     self.doSync()
             elif action == "databaseCleaned":
                 if kodiUtilities.getSettingAsBool("sync_on_update") and (
-                    kodiUtilities.getSettingAsBool("clean_trakt_movies")
-                    or kodiUtilities.getSettingAsBool("clean_trakt_episodes")
+                    kodiUtilities.getSettingAsBool("clean_retrak_movies")
+                    or kodiUtilities.getSettingAsBool("clean_retrak_episodes")
                 ):
                     logger.debug("Performing sync after library clean.")
                     self.doSync()
@@ -71,24 +66,22 @@ class traktService:
                 del data["action"]
                 self.doAddToWatchlist(data)
             elif action == "manualSync":
-                if not self.syncThread.is_alive():
-                    logger.debug("Performing a manual sync.")
-                    self.doSync(
-                        manual=True, silent=data["silent"], library=data["library"]
-                    )
-                else:
-                    logger.debug("There already is a sync in progress.")
+                logger.debug("Performing a manual sync.")
+                self.doSync(manual=True, silent=data["silent"], library=data["library"])
             elif action == "settings":
                 kodiUtilities.showSettings()
-            elif action == "auth_info":
-                xbmc.executebuiltin("Dialog.Close(all, true)")
-                # init traktapi class
-                globals.traktapi = traktAPI(True)
+            elif action == "settingsChanged":
+                self.initApi()
             else:
                 logger.debug("Unknown dispatch action, '%s'." % action)
         except Exception as ex:
             message = utilities.createError(ex)
             logger.fatal(message)
+
+    def initApi(self) -> None:
+        globals.retrakapi = ReTrakAPI()
+        if self.scrobbler:
+            self.scrobbler.retrakapi = globals.retrakapi
 
     def run(self) -> None:
         startup_delay = kodiUtilities.getSettingAsInt("startup_delay")
@@ -102,17 +95,16 @@ class traktService:
         self.dispatchQueue.purge()
 
         # setup event driven classes
-        self.Player = traktPlayer(action=self._dispatchQueue)
-        self.Monitor = traktMonitor(action=self._dispatchQueue)
+        self.Player = ReTrakPlayer(action=self._dispatchQueue)
+        self.Monitor = ReTrakMonitor(action=self._dispatchQueue)
 
-        # init traktapi class
-        globals.traktapi = traktAPI()
+        self.initApi()
 
         # init sync thread
         self.syncThread = syncThread()
 
         # init scrobbler class
-        self.scrobbler = Scrobbler(globals.traktapi)
+        self.scrobbler = Scrobbler(globals.retrakapi)
 
         # start loop for events
         while not self.Monitor.abortRequested():
@@ -121,8 +113,12 @@ class traktService:
                 logger.debug("Queued dispatch: %s" % data)
                 self._dispatch(data)
 
-            if xbmc.Player().isPlayingVideo():
-                self.scrobbler.transitionCheck()
+            try:
+                if xbmc.Player().isPlayingVideo():
+                    self.scrobbler.transitionCheck()
+            except Exception as ex:
+                # playback can stop at any time, this must not end the service
+                logger.error(utilities.createError(ex))
 
             if self.Monitor.waitForAbort(1):
                 # Abort was requested while waiting. We should exit
@@ -142,7 +138,6 @@ class traktService:
     def doManualRating(self, data: Dict) -> None:
         action = data["action"]
         media_type = data["media_type"]
-        summaryInfo = None
 
         if not utilities.isValidMediaType(media_type):
             logger.debug(
@@ -151,256 +146,115 @@ class traktService:
             )
             return
 
-        if data["action"] not in ["rate", "unrate"]:
+        if action not in ["rate", "unrate"]:
             logger.debug("doManualRating(): Unknown action passed.")
             return
 
-        if "video_ids" in data:
-            logger.debug(
-                "Getting data for manual %s of %s: video_ids: |%s| dbid: |%s|"
-                % (action, media_type, data.get("video_ids"), data.get("dbid"))
-            )
-
-            best_id, id_type = utilities.best_id(data["video_ids"], media_type)
-
-        else:
-            logger.debug(
-                "Getting data for manual %s of %s: video_id: |%s| dbid: |%s|"
-                % (action, media_type, data.get("video_id"), data.get("dbid"))
-            )
-
-            temp_ids, id_type = utilities.guessBestReTrakId(
-                str(data["video_id"]), media_type
-            )
-            best_id = temp_ids[id_type]
-
-        if not id_type:
-            logger.debug(
-                "doManualRating(): Unrecognized id_type: |%s|-|%s|."
-                % (media_type, best_id)
-            )
-            return
-
-        ids = globals.traktapi.getIdLookup(best_id, id_type)
-
-        if not ids:
-            logger.debug(
-                "doManualRating(): No Results for: |%s|-|%s|." % (media_type, best_id)
+        logger.debug("doManualRating(): %s" % data)
+        ids = (
+            data.get("video_ids")
+            or utilities.guessBestReTrakId(str(data.get("video_id")), media_type)[0]
+        )
+        api = globals.retrakapi
+        summaryInfo = api.getSummary(
+            media_type,
+            {"ids": ids, "title": data.get("title"), "year": data.get("year")},
+            data.get("season"),
+            data.get("episode"),
+        )
+        try:
+            if summaryInfo:
+                summaryInfo["user_rating"] = api.getRating(
+                    media_type, summaryInfo["item_id"]
+                )
+        except ReTrakError as ex:
+            logger.warning("doManualRating(): %s" % ex)
+            summaryInfo = None
+        if not summaryInfo:
+            kodiUtilities.notification(
+                kodiUtilities.getString(32044), data.get("title") or ""
             )
             return
 
-        trakt_id = dict(ids[0].keys)["trakt"]
-        if utilities.isEpisode(media_type):
-            summaryInfo = globals.traktapi.getEpisodeSummary(
-                trakt_id, data["season"], data["episode"]
-            )
-            userInfo = globals.traktapi.getEpisodeRatingForUser(
-                trakt_id, data["season"], data["episode"], "trakt"
-            )
-        elif utilities.isSeason(media_type):
-            summaryInfo = globals.traktapi.getShowSummary(trakt_id)
-            userInfo = globals.traktapi.getSeasonRatingForUser(
-                trakt_id, data["season"], "trakt"
-            )
-        elif utilities.isShow(media_type):
-            summaryInfo = globals.traktapi.getShowSummary(trakt_id)
-            userInfo = globals.traktapi.getShowRatingForUser(trakt_id, "trakt")
-        elif utilities.isMovie(media_type):
-            summaryInfo = globals.traktapi.getMovieSummary(trakt_id)
-            userInfo = globals.traktapi.getMovieRatingForUser(trakt_id, "trakt")
+        id_keys = {"movie": "movieid", "show": "tvshowid", "episode": "episodeid"}
+        if media_type in id_keys:
+            summaryInfo[id_keys[media_type]] = data.get("dbid")
 
-        if summaryInfo is not None:
-            summaryInfo = summaryInfo.to_dict()
-            summaryInfo["user"] = {"ratings": userInfo}
-            if utilities.isEpisode(media_type):
-                summaryInfo["season"] = data["season"]
-                summaryInfo["number"] = data["episode"]
-                summaryInfo["episodeid"] = data.get("dbid")
-            elif utilities.isSeason(media_type):
-                summaryInfo["season"] = data["season"]
-            elif utilities.isMovie(media_type):
-                summaryInfo["movieid"] = data.get("dbid")
-            elif utilities.isShow(media_type):
-                summaryInfo["tvshowid"] = data.get("dbid")
-
-            if action == "rate":
-                if "rating" not in data:
-                    rateMedia(media_type, [summaryInfo])
-                else:
-                    rateMedia(media_type, [summaryInfo], rating=data["rating"])
-            elif action == "unrate":
-                rateMedia(media_type, [summaryInfo], unrate=True)
-        else:
-            logger.debug(
-                "doManualRating(): Summary info was empty, possible problem retrieving data from Trakt.tv"
-            )
+        rateMedia(
+            media_type,
+            [summaryInfo],
+            unrate=action == "unrate",
+            rating=data.get("rating"),
+        )
 
     def doAddToWatchlist(self, data: Dict) -> None:
         media_type = data["media_type"]
+        logger.debug("doAddToWatchlist(): %s" % data)
 
-        if utilities.isMovie(media_type):
-            best_id, id_type = utilities.best_id(data["ids"], media_type)
-
-            summaryInfo = globals.traktapi.getMovieSummary(best_id).to_dict()
-            if summaryInfo:
-                s = utilities.getFormattedItemName(media_type, summaryInfo)
-                logger.debug(
-                    "doAddToWatchlist(): '%s' trying to add to users watchlist." % s
-                )
-                params = {"movies": [summaryInfo]}
-                logger.debug("doAddToWatchlist(): %s" % str(params))
-
-                result = globals.traktapi.addToWatchlist(params)
-                if result:
-                    kodiUtilities.notification(kodiUtilities.getString(32165), s)
-                else:
-                    kodiUtilities.notification(kodiUtilities.getString(32166), s)
-        elif utilities.isEpisode(media_type):
-            summaryInfo = {
-                "shows": [
-                    {
-                        "ids": data["ids"],
-                        "seasons": [
-                            {
-                                "number": data["season"],
-                                "episodes": [{"number": data["number"]}],
-                            }
-                        ],
-                    }
-                ]
-            }
-            logger.debug("doAddToWatchlist(): %s" % str(summaryInfo))
-            s = utilities.getFormattedItemName(media_type, data)
-
-            result = globals.traktapi.addToWatchlist(summaryInfo)
-            if result:
-                kodiUtilities.notification(kodiUtilities.getString(32165), s)
-            else:
-                kodiUtilities.notification(kodiUtilities.getString(32166), s)
-        elif utilities.isSeason(media_type):
-            summaryInfo = {
-                "shows": [{"ids": data["ids"], "seasons": [{"number": data["season"]}]}]
-            }
-            s = utilities.getFormattedItemName(media_type, data)
-
-            logger.debug(
-                "doAddToWatchlist(): '%s - Season %d' trying to add to users watchlist."
-                % (data["ids"], data["season"])
-            )
-
-            result = globals.traktapi.addToWatchlist(summaryInfo)
-            if result:
-                kodiUtilities.notification(kodiUtilities.getString(32165), s)
-            else:
-                kodiUtilities.notification(kodiUtilities.getString(32166), s)
-        elif utilities.isShow(media_type):
-            summaryInfo = {"shows": [{"ids": data["ids"]}]}
-            s = utilities.getFormattedItemName(media_type, data)
-            logger.debug("doAddToWatchlist(): %s" % str(summaryInfo))
-
-            result = globals.traktapi.addToWatchlist(summaryInfo)
-            if result:
-                kodiUtilities.notification(kodiUtilities.getString(32165), s)
-            else:
-                kodiUtilities.notification(kodiUtilities.getString(32166), s)
+        summaryInfo = globals.retrakapi.getSummary(
+            media_type, data, data.get("season"), data.get("number")
+        )
+        success = summaryInfo is not None and globals.retrakapi.addToWatchlist(
+            media_type, summaryInfo["item_id"]
+        )
+        kodiUtilities.notification(
+            kodiUtilities.getString(32165 if success else 32166),
+            utilities.getFormattedItemName(media_type, summaryInfo or data),
+        )
 
     def doMarkWatched(self, data: Dict) -> None:
         media_type = data["media_type"]
+        logger.debug("doMarkWatched(): %s" % data)
+        api = globals.retrakapi
 
-        if utilities.isMovie(media_type):
-            best_id, id_type = utilities.best_id(data["ids"], media_type)
-
-            summaryInfo = globals.traktapi.getMovieSummary(best_id).to_dict()
-            if summaryInfo:
-                if not summaryInfo["watched"]:
-                    s = utilities.getFormattedItemName(media_type, summaryInfo)
-                    logger.debug(
-                        "doMarkWatched(): '%s' is not watched on Trakt, marking it as watched."
-                        % s
-                    )
-                    params = {"movies": [summaryInfo]}
-                    logger.debug("doMarkWatched(): %s" % str(params))
-
-                    result = globals.traktapi.addToHistory(params)
-                    if result:
-                        kodiUtilities.notification(kodiUtilities.getString(32113), s)
-                    else:
-                        kodiUtilities.notification(kodiUtilities.getString(32114), s)
-        elif utilities.isEpisode(media_type):
-            summaryInfo = {
-                "shows": [
-                    {
-                        "ids": data["ids"],
-                        "seasons": [
-                            {
-                                "number": data["season"],
-                                "episodes": [{"number": data["number"]}],
-                            }
-                        ],
-                    }
-                ]
-            }
-            logger.debug("doMarkWatched(): %s" % str(summaryInfo))
-            s = utilities.getFormattedItemName(media_type, data)
-
-            result = globals.traktapi.addToHistory(summaryInfo)
-            if result:
-                kodiUtilities.notification(kodiUtilities.getString(32113), s)
+        # seasons and episodes are found through their show
+        lookup_type = "movie" if utilities.isMovie(media_type) else "show"
+        summaryInfo = api.getSummary(lookup_type, data)
+        s = utilities.getFormattedItemName(media_type, dict(summaryInfo or {}, **data))
+        added = 0
+        try:
+            if not summaryInfo:
+                raise ReTrakError("%s not found" % lookup_type)
+            if utilities.isMovie(media_type):
+                if not api.isWatched(summaryInfo["item_id"]):
+                    added = api.addMoviesToHistory([data])
             else:
-                kodiUtilities.notification(kodiUtilities.getString(32114), s)
-        elif utilities.isSeason(media_type):
-            summaryInfo = {
-                "shows": [
-                    {
-                        "ids": data["ids"],
-                        "seasons": [{"number": data["season"], "episodes": []}],
-                    }
-                ]
-            }
-            s = utilities.getFormattedItemName(media_type, data)
-            for ep in data["episodes"]:
-                summaryInfo["shows"][0]["seasons"][0]["episodes"].append({"number": ep})
+                if utilities.isShow(media_type):
+                    # the queue stores the season numbers as strings
+                    seasons = {int(k): v for k, v in data["seasons"].items()}
+                elif utilities.isSeason(media_type):
+                    seasons = {data["season"]: data["episodes"]}
+                else:
+                    seasons = {data["season"]: [data["number"]]}
+                show = {
+                    "ids": data["ids"],
+                    "title": data.get("title"),
+                    "year": data.get("year"),
+                    "seasons": [
+                        {"number": k, "episodes": [{"number": n} for n in v]}
+                        for k, v in seasons.items()
+                    ],
+                }
+                added = api.addShowsToHistory([show])
+        except ReTrakError as ex:
+            logger.warning("doMarkWatched(): %s" % ex)
+            kodiUtilities.notification(kodiUtilities.getString(32114), s)
+            return
 
-            logger.debug(
-                "doMarkWatched(): '%s - Season %d' has %d episode(s) that are going to be marked as watched."
-                % (
-                    data["id"],
-                    data["season"],
-                    len(summaryInfo["shows"][0]["seasons"][0]["episodes"]),
-                )
-            )
-
-            self.addEpisodesToHistory(summaryInfo, s)
-
-        elif utilities.isShow(media_type):
-            summaryInfo = {"shows": [{"ids": data["ids"], "seasons": []}]}
-            if summaryInfo:
-                s = utilities.getFormattedItemName(media_type, data)
-                logger.debug("data: %s" % data)
-                for season in data["seasons"]:
-                    episodeJson = []
-                    for episode in data["seasons"][season]:
-                        episodeJson.append({"number": episode})
-                    summaryInfo["shows"][0]["seasons"].append(
-                        {"number": season, "episodes": episodeJson}
-                    )
-
-                self.addEpisodesToHistory(summaryInfo, s)
-
-    def addEpisodesToHistory(self, summaryInfo: Dict, s: str) -> None:
-        if len(summaryInfo["shows"][0]["seasons"][0]["episodes"]) > 0:
-            logger.debug("doMarkWatched(): %s" % str(summaryInfo))
-
-            result = globals.traktapi.addToHistory(summaryInfo)
-            if result:
-                kodiUtilities.notification(
-                    kodiUtilities.getString(32113),
-                    kodiUtilities.getString(32115) % (result["added"]["episodes"], s),
-                )
-            else:
-                kodiUtilities.notification(kodiUtilities.getString(32114), s)
+        if not added:
+            logger.debug("doMarkWatched(): '%s' is already watched or unknown." % s)
+            return
+        if utilities.isShow(media_type) or utilities.isSeason(media_type):
+            s = kodiUtilities.getString(32115) % (added, s)
+        kodiUtilities.notification(kodiUtilities.getString(32113), s)
 
     def doSync(self, manual: bool = False, silent: bool = False, library: str = "all") -> None:
+        # two syncs at once would add the same plays twice
+        if self.syncThread and self.syncThread.is_alive():
+            logger.debug("There already is a sync in progress.")
+            if manual and not silent:
+                kodiUtilities.notification("ReTrak", kodiUtilities.getString(32195))
+            return
         self.syncThread = syncThread(manual, silent, library)
         self.syncThread.start()
 
@@ -412,7 +266,7 @@ class syncThread(threading.Thread):
 
     def __init__(self, isManual: bool = False, runSilent: bool = False, library: str = "all") -> None:
         threading.Thread.__init__(self)
-        self.name = "trakt-sync"
+        self.name = "retrak-sync"
         self._isManual = isManual
         self._runSilent = runSilent
         self._library = library
@@ -422,12 +276,12 @@ class syncThread(threading.Thread):
             show_progress=self._isManual,
             run_silent=self._runSilent,
             library=self._library,
-            api=globals.traktapi,
+            api=globals.retrakapi,
         )
         sync.sync()
 
 
-class traktMonitor(xbmc.Monitor):
+class ReTrakMonitor(xbmc.Monitor):
     action: Callable[[Dict], None]
     scanning_video: bool = False
 
@@ -435,7 +289,11 @@ class traktMonitor(xbmc.Monitor):
         self.action = kwargs["action"]
         # xbmc.getCondVisibility('Library.IsScanningVideo') returns false when cleaning during update...
         self.scanning_video = False
-        logger.debug("[traktMonitor] Initalized.")
+        logger.debug("[ReTrakMonitor] Initalized.")
+
+    # called when the user saved the add-on settings
+    def onSettingsChanged(self) -> None:
+        self.action({"action": "settingsChanged"})
 
     def onNotification(self, sender: str, method: str, data: str) -> None:
         # method looks like Other.NEXTUPWATCHEDSIGNAL
@@ -450,7 +308,7 @@ class traktMonitor(xbmc.Monitor):
     def onScanFinished(self, database: str) -> None:
         if database == "video":
             self.scanning_video = False
-            logger.debug("[traktMonitor] onScanFinished(database: %s)" % database)
+            logger.debug("[ReTrakMonitor] onScanFinished(database: %s)" % database)
             data = {"action": "scanFinished"}
             self.action(data)
 
@@ -459,7 +317,7 @@ class traktMonitor(xbmc.Monitor):
         if database == "video":
             self.scanning_video = True
             logger.debug(
-                "[traktMonitor] onDatabaseScanStarted(database: %s)" % database
+                "[ReTrakMonitor] onDatabaseScanStarted(database: %s)" % database
             )
 
     def onCleanFinished(self, database: str) -> None:
@@ -468,7 +326,7 @@ class traktMonitor(xbmc.Monitor):
             self.action(data)
 
 
-class traktPlayer(xbmc.Player):
+class ReTrakPlayer(xbmc.Player):
     _playing: bool = False
     plIndex: Optional[int] = None
     action: Callable[[Dict], None]
@@ -477,7 +335,7 @@ class traktPlayer(xbmc.Player):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         self.action = kwargs["action"]
-        logger.debug("[traktPlayer] Initalized.")
+        logger.debug("[ReTrakPlayer] Initalized.")
 
     # called when kodi starts playing a file
     def onAVStarted(self) -> None:
@@ -498,7 +356,7 @@ class traktPlayer(xbmc.Player):
                 time.sleep(waitFor)
                 if not self.isPlayingVideo():
                     logger.debug(
-                        "[traktPlayer] Playback stopped before reaching the scrobble offset"
+                        "[ReTrakPlayer] Playback stopped before reaching the scrobble offset"
                     )
                     return
 
@@ -509,11 +367,13 @@ class traktPlayer(xbmc.Player):
                 {"jsonrpc": "2.0", "method": "Player.GetActivePlayers", "id": 1}
             )
             logger.debug(
-                "[traktPlayer] onAVStarted() - activePlayers: %s" % activePlayers
+                "[ReTrakPlayer] onAVStarted() - activePlayers: %s" % activePlayers
             )
+            if not activePlayers:
+                return
             playerId = int(activePlayers[0]["playerid"])
             logger.debug(
-                "[traktPlayer] onAVStarted() - Doing Player.GetItem kodiJsonRequest"
+                "[ReTrakPlayer] onAVStarted() - Doing Player.GetItem kodiJsonRequest"
             )
             result = kodiUtilities.kodiJsonRequest(
                 {
@@ -527,35 +387,35 @@ class traktPlayer(xbmc.Player):
                 }
             )
             if result:
-                logger.debug("[traktPlayer] onAVStarted() - %s" % result)
+                logger.debug("[ReTrakPlayer] onAVStarted() - %s" % result)
                 # check for exclusion
                 _filename = None
                 try:
                     _filename = self.getPlayingFile()
                 except:  # noqa: E722
                     logger.debug(
-                        "[traktPlayer] onAVStarted() - Exception trying to get playing filename, player suddenly stopped."
+                        "[ReTrakPlayer] onAVStarted() - Exception trying to get playing filename, player suddenly stopped."
                     )
                     return
 
                 custom_proprties = result["item"].get("customproperties")
                 if custom_proprties and "script.retrak.exclude" in custom_proprties:
                     logger.debug(
-                        "[traktPlayer] onAVStarted() - '%s' has exclusion property, ignoring."
+                        "[ReTrakPlayer] onAVStarted() - '%s' has exclusion property, ignoring."
                         % _filename
                     )
                     return
 
                 if kodiUtilities.checkExclusion(_filename):
                     logger.debug(
-                        "[traktPlayer] onAVStarted() - '%s' is in exclusion settings, ignoring."
+                        "[ReTrakPlayer] onAVStarted() - '%s' is in exclusion settings, ignoring."
                         % _filename
                     )
                     return
 
                 if kodiUtilities.getSettingAsBool("scrobble_mythtv_pvr"):
                     logger.debug(
-                        "[traktPlayer] Setting is enabled to try scrobbling mythtv pvr recording, if necessary."
+                        "[ReTrakPlayer] Setting is enabled to try scrobbling mythtv pvr recording, if necessary."
                     )
 
                 self.type = result["item"]["type"]
@@ -564,6 +424,8 @@ class traktPlayer(xbmc.Player):
                 if "id" not in result["item"] or self.type == "channel":
                     # get non-library details by infolabel (ie. PVR, plugins, etc.)
                     self.type, data = kodiUtilities.getInfoLabelDetails(result)
+                    if not data:
+                        return
                 elif self.type == "episode" or self.type == "movie":
                     # get library id
                     self.id = result["item"]["id"]
@@ -572,7 +434,7 @@ class traktPlayer(xbmc.Player):
 
                     if self.type == "episode":
                         logger.debug(
-                            "[traktPlayer] onAVStarted() - Doing multi-part episode check."
+                            "[ReTrakPlayer] onAVStarted() - Doing multi-part episode check."
                         )
                         result = kodiUtilities.kodiJsonRequest(
                             {
@@ -591,7 +453,7 @@ class traktPlayer(xbmc.Player):
                             }
                         )
                         if result:
-                            logger.debug("[traktPlayer] onAVStarted() - %s" % result)
+                            logger.debug("[ReTrakPlayer] onAVStarted() - %s" % result)
                             tvshowid = int(result["episodedetails"]["tvshowid"])
                             season = int(result["episodedetails"]["season"])
                             currentfile = result["episodedetails"]["file"]
@@ -611,28 +473,24 @@ class traktPlayer(xbmc.Player):
                             )
                             if result:
                                 logger.debug(
-                                    "[traktPlayer] onAVStarted() - %s" % result
+                                    "[ReTrakPlayer] onAVStarted() - %s" % result
                                 )
                                 # make sure episodes array exists in results
                                 if "episodes" in result:
-                                    multi = []
-                                    for i in range(
-                                        result["limits"]["start"],
-                                        result["limits"]["total"],
-                                    ):
-                                        if currentfile == result["episodes"][i]["file"]:
-                                            multi.append(
-                                                result["episodes"][i]["episodeid"]
-                                            )
+                                    multi = [
+                                        episode["episodeid"]
+                                        for episode in result["episodes"]
+                                        if episode["file"] == currentfile
+                                    ]
                                     if len(multi) > 1:
                                         data["multi_episode_data"] = multi
                                         data["multi_episode_count"] = len(multi)
                                         logger.debug(
-                                            "[traktPlayer] onAVStarted() - This episode is part of a multi-part episode."
+                                            "[ReTrakPlayer] onAVStarted() - This episode is part of a multi-part episode."
                                         )
                                     else:
                                         logger.debug(
-                                            "[traktPlayer] onAVStarted() - This is a single episode."
+                                            "[ReTrakPlayer] onAVStarted() - This is a single episode."
                                         )
                 elif (
                     kodiUtilities.getSettingAsBool("scrobble_mythtv_pvr")
@@ -646,51 +504,36 @@ class traktPlayer(xbmc.Player):
                     # and episode name in the VideoPlayer label. In v16, that's gone, but the Player.Filename infolabel
                     # is populated with several interesting things. If these things change in future versions, uncommenting
                     # this code will hopefully provide some useful info in the debug log.
-                    # logger.debug("[traktPlayer] onAVStarted() - TEMP Checking all videoplayer infolabels.")
+                    # logger.debug("[ReTrakPlayer] onAVStarted() - TEMP Checking all videoplayer infolabels.")
                     # for il in ['VideoPlayer.Time','VideoPlayer.TimeRemaining','VideoPlayer.TimeSpeed','VideoPlayer.Duration','VideoPlayer.Title','VideoPlayer.TVShowTitle','VideoPlayer.Season','VideoPlayer.Episode','VideoPlayer.Genre','VideoPlayer.Director','VideoPlayer.Country','VideoPlayer.Year','VideoPlayer.Rating','VideoPlayer.UserRating','VideoPlayer.Votes','VideoPlayer.RatingAndVotes','VideoPlayer.mpaa',VideoPlayer.EpisodeName','VideoPlayer.PlaylistPosition','VideoPlayer.PlaylistLength','VideoPlayer.Cast','VideoPlayer.CastAndRole','VideoPlayer.Album','VideoPlayer.Artist','VideoPlayer.Studio','VideoPlayer.Writer','VideoPlayer.Tagline','VideoPlayer.PlotOutline','VideoPlayer.Plot','VideoPlayer.LastPlayed','VideoPlayer.PlayCount','VideoPlayer.VideoCodec','VideoPlayer.VideoResolution','VideoPlayer.VideoAspect','VideoPlayer.AudioCodec','VideoPlayer.AudioChannels','VideoPlayer.AudioLanguage','VideoPlayer.SubtitlesLanguage','VideoPlayer.StereoscopicMode','VideoPlayer.EndTime','VideoPlayer.NextTitle','VideoPlayer.NextGenre','VideoPlayer.NextPlot','VideoPlayer.NextPlotOutline','VideoPlayer.NextStartTime','VideoPlayer.NextEndTime','VideoPlayer.NextDuration','VideoPlayer.ChannelName','VideoPlayer.ChannelNumber','VideoPlayer.SubChannelNumber','VideoPlayer.ChannelNumberLabel','VideoPlayer.ChannelGroup','VideoPlayer.ParentalRating','Player.FinishTime','Player.FinishTime(format)','Player.Chapter','Player.ChapterCount','Player.Time','Player.Time(format)','Player.TimeRemaining','Player.TimeRemaining(format)','Player.Duration','Player.Duration(format)','Player.SeekTime','Player.SeekOffset','Player.SeekOffset(format)','Player.SeekStepSize','Player.ProgressCache','Player.Folderpath','Player.Filenameandpath','Player.StartTime','Player.StartTime(format)','Player.Title','Player.Filename']:
-                    #    logger.debug("[traktPlayer] TEMP %s : %s" % (il, xbmc.getInfoLabel(il)))
+                    #    logger.debug("[ReTrakPlayer] TEMP %s : %s" % (il, xbmc.getInfoLabel(il)))
                     # for k,v in result.items():
-                    #    logger.debug("[traktPlayer] onAVStarted() - result - %s : %s" % (k,v))
+                    #    logger.debug("[ReTrakPlayer] onAVStarted() - result - %s : %s" % (k,v))
                     # for k,v in result['item'].items():
-                    #    logger.debug("[traktPlayer] onAVStarted() - result.item - %s : %s" % (k,v))
+                    #    logger.debug("[ReTrakPlayer] onAVStarted() - result.item - %s : %s" % (k,v))
 
                     # As of Kodi v17, many of the VideoPlayer labels are populated by the MythTV PVR addon, though sadly this
                     # does not include IMDB number. That means we're still stuck using the show title/episode name to look up
                     # IDs to feed to the scrobbler. Still, much easier than previous versions!
                     foundShowName = xbmc.getInfoLabel("VideoPlayer.Title")
                     logger.debug(
-                        "[traktPlayer] onAVStarted() - Found VideoPlayer.Title: %s"
+                        "[ReTrakPlayer] onAVStarted() - Found VideoPlayer.Title: %s"
                         % foundShowName
                     )
                     foundEpisodeName = xbmc.getInfoLabel("VideoPlayer.EpisodeName")
                     logger.debug(
-                        "[traktPlayer] onAVStarted() - Found VideoPlayer.EpisodeName: %s"
+                        "[ReTrakPlayer] onAVStarted() - Found VideoPlayer.EpisodeName: %s"
                         % foundEpisodeName
                     )
-                    foundEpisodeYear = xbmc.getInfoLabel("VideoPlayer.Year")
-                    logger.debug(
-                        "[traktPlayer] onAVStarted() - Found VideoPlayer.Year: %s"
-                        % foundEpisodeYear
-                    )
-                    foundSeason = xbmc.getInfoLabel("VideoPlayer.Season")
-                    logger.debug(
-                        "[traktPlayer] onAVStarted() - Found VideoPlayer.Season: %s"
-                        % foundSeason
-                    )
-                    foundEpisode = xbmc.getInfoLabel("VideoPlayer.Episode")
-                    logger.debug(
-                        "[traktPlayer] onAVStarted() - Found VideoPlayer.Episode: %s"
-                        % foundEpisode
-                    )
-                    if foundShowName and foundEpisodeName and foundEpisodeYear:
-                        # If the show/episode/year are populated, we can skip all the mess of trying to extract the info from the
+                    if foundShowName and foundEpisodeName:
+                        # If the show/episode are populated, we can skip all the mess of trying to extract the info from the
                         # Player.Filename infolabel.
                         logger.debug(
-                            "[traktPlayer] onAVStarted() - Got info from VideoPlayer labels"
+                            "[ReTrakPlayer] onAVStarted() - Got info from VideoPlayer labels"
                         )
                     else:
                         logger.debug(
-                            "[traktPlayer] onAVStarted() - No love from VideoPlayer labels, trying Player.Filename infolabel"
+                            "[ReTrakPlayer] onAVStarted() - No love from VideoPlayer labels, trying Player.Filename infolabel"
                         )
                         # If that didn't work, we can fall back on the Player.Filename infolabel. It shows up like this:
                         # (v16) ShowName [sXXeYY ](year) EpisodeName, channel, PVRFileName
@@ -703,227 +546,84 @@ class traktPlayer(xbmc.Player):
                             xbmc.getInfoLabel("Player.Filename")
                         )
                         logger.debug(
-                            "[traktPlayer] onAVStarted() - Found unknown video type with label: %s. Might be a PVR episode, searching Trakt for it."
+                            "[ReTrakPlayer] onAVStarted() - Found unknown video type with label: %s. Might be a PVR episode, searching ReTrak for it."
                             % foundLabel
                         )
                         logger.debug(
-                            "[traktPlayer] onAVStarted() - After urllib.unquote: %s."
+                            "[ReTrakPlayer] onAVStarted() - After urllib.unquote: %s."
                             % foundLabel
                         )
                         splitLabel = foundLabel.rsplit(", ", 3)
                         logger.debug(
-                            "[traktPlayer] onAVStarted() - Post-split of label: %s "
+                            "[ReTrakPlayer] onAVStarted() - Post-split of label: %s "
                             % splitLabel
                         )
                         if len(splitLabel) != 4:
                             logger.debug(
-                                "[traktPlayer] onAVStarted() - Label doesn't have the ShowName sXXeYY (year) EpisodeName, channel, date, PVRFileName format that was expected. Might be the v16 version with no date instead."
+                                "[ReTrakPlayer] onAVStarted() - Label doesn't have the ShowName sXXeYY (year) EpisodeName, channel, date, PVRFileName format that was expected. Might be the v16 version with no date instead."
                             )
                             splitLabel = foundLabel.rsplit(", ", 2)
                             logger.debug(
-                                "[traktPlayer] onAVStarted() - Post-split of label: %s "
+                                "[ReTrakPlayer] onAVStarted() - Post-split of label: %s "
                                 % splitLabel
                             )
                             if len(splitLabel) != 3:
                                 logger.debug(
-                                    "[traktPlayer] onAVStarted() - Label doesn't have the ShowName sXXeYY (year) EpisodeName, channel, PVRFileName format that was expected. Giving up."
+                                    "[ReTrakPlayer] onAVStarted() - Label doesn't have the ShowName sXXeYY (year) EpisodeName, channel, PVRFileName format that was expected. Giving up."
                                 )
                                 return
                         foundShowAndEpInfo = splitLabel[0]
                         logger.debug(
-                            "[traktPlayer] onAVStarted() - show plus episode info: %s"
+                            "[ReTrakPlayer] onAVStarted() - show plus episode info: %s"
                             % foundShowAndEpInfo
                         )
                         splitShowAndEpInfo = re.split(
-                            r" (s\d\de\d\d)? ?\((\d\d\d\d)\) ", foundShowAndEpInfo, 1
+                            r" (s\d\de\d\d)? ?\((\d\d\d\d)\) ", foundShowAndEpInfo, maxsplit=1
                         )
                         logger.debug(
-                            "[traktPlayer] onAVStarted() - Post-split of show plus episode info: %s "
+                            "[ReTrakPlayer] onAVStarted() - Post-split of show plus episode info: %s "
                             % splitShowAndEpInfo
                         )
                         if len(splitShowAndEpInfo) != 4:
                             logger.debug(
-                                "[traktPlayer] onAVStarted() - Show plus episode info doesn't have the ShowName sXXeYY (year) EpisodeName format that was expected. Giving up."
+                                "[ReTrakPlayer] onAVStarted() - Show plus episode info doesn't have the ShowName sXXeYY (year) EpisodeName format that was expected. Giving up."
                             )
                             return
                         foundShowName = splitShowAndEpInfo[0]
                         logger.debug(
-                            "[traktPlayer] onAVStarted() - using show name: %s"
+                            "[ReTrakPlayer] onAVStarted() - using show name: %s"
                             % foundShowName
                         )
                         foundEpisodeName = splitShowAndEpInfo[3]
                         logger.debug(
-                            "[traktPlayer] onAVStarted() - using episode name: %s"
+                            "[ReTrakPlayer] onAVStarted() - using episode name: %s"
                             % foundEpisodeName
                         )
-                        foundEpisodeYear = splitShowAndEpInfo[2]
-                        logger.debug(
-                            "[traktPlayer] onAVStarted() - using episode year: %s"
-                            % foundEpisodeYear
-                        )
-                    epYear = None
+                    # The names have to be turned into an id, a season, and an episode number.
                     try:
-                        epYear = int(foundEpisodeYear)
-                    except ValueError:
-                        epYear = None
-                    logger.debug(
-                        "[traktPlayer] onAVStarted() - verified episode year: %d"
-                        % epYear
-                    )
-                    # All right, now we have the show name, episode name, and (maybe) episode year. All good, but useless for
-                    # scrobbling since Trakt only understands IDs, not names.
-                    data["video_ids"] = None
-                    data["season"] = None
-                    data["episode"] = None
-                    data["episodeTitle"] = None
-                    # First thing to try, a text query to the Trakt DB looking for this episode. Note
-                    # that we can't search for show and episode together, because the Trakt function gets confused and returns nothing.
-                    newResp = globals.traktapi.getTextQuery(
-                        foundEpisodeName, "episode", epYear
-                    )
-                    if not newResp:
-                        logger.debug(
-                            "[traktPlayer] onAVStarted() - Empty Response from getTextQuery, giving up"
+                        found = globals.retrakapi.findEpisodeByTitle(
+                            foundShowName, foundEpisodeName
                         )
-                    else:
+                    except ReTrakError as ex:
+                        logger.warning("[ReTrakPlayer] onAVStarted() - %s" % ex)
+                        found = None
+                    if not found:
                         logger.debug(
-                            "[traktPlayer] onAVStarted() - Got Response from getTextQuery: %s"
-                            % str(newResp)
-                        )
-                        # We got something back. See if one of the returned values is for the show we're looking for. Often it's
-                        # not, but since there's no way to tell the search which show we want, this is all we can do.
-                        rightResp = None
-                        for thisResp in newResp:
-                            compareShowName = thisResp.show.title
-                            logger.debug(
-                                "[traktPlayer] onAVStarted() - comparing show name: %s"
-                                % compareShowName
-                            )
-                            if thisResp.show.title == foundShowName:
-                                logger.debug(
-                                    "[traktPlayer] onAVStarted() - found the right show, using this response"
-                                )
-                                rightResp = thisResp
-                                break
-                        if rightResp is None:
-                            logger.debug(
-                                "[traktPlayer] onAVStarted() - Failed to find matching episode/show via text search."
-                            )
-                        else:
-                            # OK, now we have a episode object to work with.
-                            self.type = "episode"
-                            data["type"] = "episode"
-                            # You'd think we could just use the episode key that Trakt just returned to us, but the scrobbler
-                            # function (see scrobber.py) only understands the show key plus season/episode values.
-                            showKeys = {}
-                            for eachKey in rightResp.show.keys:
-                                showKeys[eachKey[0]] = eachKey[1]
-                            data["video_ids"] = showKeys
-                            # For some reason, the Trakt search call returns the season and episode as an array in the pk field.
-                            # You'd think individual episode and season fields would be better, but whatever.
-                            data["season"] = rightResp.pk[0]
-                            data["episode"] = rightResp.pk[1]
-                    # At this point if we haven't found the episode data yet, the episode-title-text-search method
-                    # didn't work.
-                    if not data["season"]:
-                        # This text query API is basically the same as searching on the website. Works with alternative
-                        # titles, unlike the scrobble function. Though we can't use the episode year since that would only
-                        # match the show if we're dealing with season 1.
-                        logger.debug(
-                            "[traktPlayer] onAVStarted() - Searching for show title via getTextQuery: %s"
-                            % foundShowName
-                        )
-                        newResp = globals.traktapi.getTextQuery(
-                            foundShowName, "show", None
-                        )
-                        if not newResp:
-                            logger.debug(
-                                "[traktPlayer] onAVStarted() - Empty Show Response from getTextQuery, falling back on episode text query"
-                            )
-                        else:
-                            logger.debug(
-                                "[traktPlayer] onAVStarted() - Got Show Response from getTextQuery: %s"
-                                % str(newResp)
-                            )
-                            # We got something back. Have to assume the first show found is the right one; if there's more than
-                            # one, there's no way to know which to use. Pull the ids from the show data, and store 'em for scrobbling.
-                            showKeys = {}
-                            for eachKey in newResp[0].keys:
-                                showKeys[eachKey[0]] = eachKey[1]
-                            data["video_ids"] = showKeys
-                            # Now to find the episode. There's no search function to look for an episode within a show, but
-                            # we can get all the episodes and look for the title.
-                            while not data["season"]:
-                                logger.debug(
-                                    "[traktPlayer] onAVStarted() - Querying for all seasons/episodes of this show"
-                                )
-                                epQueryResp = (
-                                    globals.traktapi.getShowWithAllEpisodesList(
-                                        data["video_ids"]["trakt"]
-                                    )
-                                )
-                                if not epQueryResp:
-                                    # Nothing returned. Giving up.
-                                    logger.debug(
-                                        "[traktPlayer] onAVStarted() - No response received"
-                                    )
-                                    break
-                                else:
-                                    # Got the list back. Go through each season.
-                                    logger.debug(
-                                        "[traktPlayer] onAVStarted() - Got response with seasons: %s"
-                                        % str(epQueryResp)
-                                    )
-                                    for eachSeason in epQueryResp:
-                                        # For each season, check each episode.
-                                        logger.debug(
-                                            "[traktPlayer] onAVStarted() - Processing season: %s"
-                                            % str(eachSeason)
-                                        )
-                                        for eachEpisodeNumber in eachSeason.episodes:
-                                            thisEpTitle = None
-                                            # Get the title. The try block is here in case the title doesn't exist for some entries.
-                                            try:
-                                                thisEpTitle = eachSeason.episodes[
-                                                    eachEpisodeNumber
-                                                ].title
-                                            except:  # noqa: E722
-                                                thisEpTitle = None
-                                            logger.debug(
-                                                "[traktPlayer] onAVStarted() - Checking episode number %d with title %s"
-                                                % (eachEpisodeNumber, thisEpTitle)
-                                            )
-                                            if foundEpisodeName == thisEpTitle:
-                                                # Found it! Save the data. The scrobbler wants season and episode number. Which for some
-                                                # reason is stored as a pair in the first item in the keys array.
-                                                data["season"] = eachSeason.episodes[
-                                                    eachEpisodeNumber
-                                                ].keys[0][0]
-                                                data["episode"] = eachSeason.episodes[
-                                                    eachEpisodeNumber
-                                                ].keys[0][1]
-                                                # Title too, just for the heck of it. Though it's not actually used.
-                                                data["episodeTitle"] = thisEpTitle
-                                                break
-                                        # If we already found our data, no need to go through the rest of the seasons.
-                                        if data["season"]:
-                                            break
-                    # Now we've done all we can.
-                    if data["season"]:
-                        # OK, that's everything. Data should be all set for scrobbling.
-                        logger.debug(
-                            "[traktPlayer] onAVStarted() - Playing a non-library 'episode' : show trakt key %s, season: %d, episode: %d"
-                            % (data["video_ids"], data["season"], data["episode"])
-                        )
-                    else:
-                        # Still no data? Too bad, have to give up.
-                        logger.debug(
-                            "[traktPlayer] onAVStarted() - Did our best, but couldn't get info for this show and episode. Skipping."
+                            "[ReTrakPlayer] onAVStarted() - Couldn't get info for this show and episode. Skipping."
                         )
                         return
+                    self.type = "episode"
+                    data["type"] = "episode"
+                    data["title"] = foundEpisodeName
+                    data["showtitle"] = foundShowName
+                    data["video_ids"], data["season"], data["episode"] = found
+                    logger.debug(
+                        "[ReTrakPlayer] onAVStarted() - Playing a non-library 'episode' : show %s, season: %d, episode: %d"
+                        % (data["video_ids"], data["season"], data["episode"])
+                    )
                 else:
                     logger.debug(
-                        "[traktPlayer] onAVStarted() - Video type '%s' unrecognized, skipping."
+                        "[ReTrakPlayer] onAVStarted() - Video type '%s' unrecognized, skipping."
                         % self.type
                     )
                     return
@@ -934,12 +634,12 @@ class traktPlayer(xbmc.Player):
                     pos = pl.getposition()
                     if self.plIndex is not None:
                         logger.debug(
-                            "[traktPlayer] onAVStarted() - User manually skipped to next (or previous) video, forcing playback ended event."
+                            "[ReTrakPlayer] onAVStarted() - User manually skipped to next (or previous) video, forcing playback ended event."
                         )
                         self.onPlayBackEnded()
                     self.plIndex = pos
                     logger.debug(
-                        "[traktPlayer] onAVStarted() - Playlist contains %d item(s), and is currently on item %d"
+                        "[ReTrakPlayer] onAVStarted() - Playlist contains %d item(s), and is currently on item %d"
                         % (plSize, (pos + 1))
                     )
 
@@ -953,7 +653,7 @@ class traktPlayer(xbmc.Player):
         xbmcgui.Window(10000).clearProperty("script.retrak.ids")
         xbmcgui.Window(10000).clearProperty("script.retrak.paused")
         if self._playing:
-            logger.debug("[traktPlayer] onPlayBackEnded() - %s" % self.isPlayingVideo())
+            logger.debug("[ReTrakPlayer] onPlayBackEnded() - %s" % self.isPlayingVideo())
             self._playing = False
             self.plIndex = None
             data = {"action": "ended"}
@@ -965,7 +665,7 @@ class traktPlayer(xbmc.Player):
         xbmcgui.Window(10000).clearProperty("script.retrak.paused")
         if self._playing:
             logger.debug(
-                "[traktPlayer] onPlayBackStopped() - %s" % self.isPlayingVideo()
+                "[ReTrakPlayer] onPlayBackStopped() - %s" % self.isPlayingVideo()
             )
             self._playing = False
             self.plIndex = None
@@ -976,7 +676,7 @@ class traktPlayer(xbmc.Player):
     def onPlayBackPaused(self) -> None:
         if self._playing:
             logger.debug(
-                "[traktPlayer] onPlayBackPaused() - %s" % self.isPlayingVideo()
+                "[ReTrakPlayer] onPlayBackPaused() - %s" % self.isPlayingVideo()
             )
             data = {"action": "paused"}
             self.action(data)
@@ -985,7 +685,7 @@ class traktPlayer(xbmc.Player):
     def onPlayBackResumed(self) -> None:
         if self._playing:
             logger.debug(
-                "[traktPlayer] onPlayBackResumed() - %s" % self.isPlayingVideo()
+                "[ReTrakPlayer] onPlayBackResumed() - %s" % self.isPlayingVideo()
             )
             data = {"action": "resumed"}
             self.action(data)
@@ -993,13 +693,13 @@ class traktPlayer(xbmc.Player):
     # called when user queues the next item
     def onQueueNextItem(self) -> None:
         if self._playing:
-            logger.debug("[traktPlayer] onQueueNextItem() - %s" % self.isPlayingVideo())
+            logger.debug("[ReTrakPlayer] onQueueNextItem() - %s" % self.isPlayingVideo())
 
     # called when players speed changes. (eg. user FF/RW)
     def onPlayBackSpeedChanged(self, speed: int) -> None:
         if self._playing:
             logger.debug(
-                "[traktPlayer] onPlayBackSpeedChanged(speed: %s) - %s"
+                "[ReTrakPlayer] onPlayBackSpeedChanged(speed: %s) - %s"
                 % (str(speed), self.isPlayingVideo())
             )
 
@@ -1007,7 +707,7 @@ class traktPlayer(xbmc.Player):
     def onPlayBackSeek(self, time: int, offset: int) -> None:
         if self._playing:
             logger.debug(
-                "[traktPlayer] onPlayBackSeek(time: %s, offset: %s) - %s"
+                "[ReTrakPlayer] onPlayBackSeek(time: %s, offset: %s) - %s"
                 % (str(time), str(offset), self.isPlayingVideo())
             )
             data = {"action": "seek", "time": time, "offset": offset}
@@ -1017,7 +717,7 @@ class traktPlayer(xbmc.Player):
     def onPlayBackSeekChapter(self, chapter: int) -> None:
         if self._playing:
             logger.debug(
-                "[traktPlayer] onPlayBackSeekChapter(chapter: %s) - %s"
+                "[ReTrakPlayer] onPlayBackSeekChapter(chapter: %s) - %s"
                 % (str(chapter), self.isPlayingVideo())
             )
             data = {"action": "seekchapter", "chapter": chapter}
