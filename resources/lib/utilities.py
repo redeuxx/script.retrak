@@ -200,7 +200,9 @@ def guessBestReTrakId(id: str, type: str) -> Tuple[Dict, str]:
     return data, id_type
 
 
-def checkExcludePath(excludePath: str, excludePathEnabled: bool, fullpath: str, x: int) -> bool:
+def checkExcludePath(
+    excludePath: str, excludePathEnabled: bool, fullpath: str, x: int
+) -> bool:
     if excludePath != "" and excludePathEnabled and fullpath.startswith(excludePath):
         logger.debug(
             "checkExclusion(): Video is from location, which is currently set as excluded path %i."
@@ -301,7 +303,11 @@ def compareMovies(
 
 
 def compareShows(
-    shows_col1: Dict, shows_col2: Dict, matchByTitleAndYear: bool, rating: bool = False, restrict: bool = False
+    shows_col1: Dict,
+    shows_col2: Dict,
+    matchByTitleAndYear: bool,
+    rating: bool = False,
+    restrict: bool = False,
 ) -> Dict:
     shows = []
     index = MediaIndex(shows_col2["shows"])
@@ -420,9 +426,9 @@ def compareEpisodes(
                                 elif not b[ep].get("rating"):
                                     eps[ep] = a[ep]
                                     if "episodeid" in b[ep]["ids"]:
-                                        eps[ep].setdefault("ids", {})["episodeid"] = (
-                                            b[ep]["ids"]["episodeid"]
-                                        )
+                                        eps[ep].setdefault("ids", {})["episodeid"] = b[
+                                            ep
+                                        ]["ids"]["episodeid"]
                             if eps:
                                 season_diff[season] = eps
                         elif len(diff) > 0:
@@ -569,7 +575,9 @@ def checkIfNewVersion(old: str, new: str) -> bool:
     return parse(old) < parse(new)
 
 
-def _to_sec(timedelta_string: str, factors: Tuple[int, ...] = (1, 60, 3600, 86400)) -> float:
+def _to_sec(
+    timedelta_string: str, factors: Tuple[int, ...] = (1, 60, 3600, 86400)
+) -> float:
     """[[[days:]hours:]minutes:]seconds -> seconds"""
     return sum(
         x * y

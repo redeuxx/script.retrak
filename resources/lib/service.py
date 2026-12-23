@@ -248,7 +248,9 @@ class ReTrakService:
             s = kodiUtilities.getString(32115) % (added, s)
         kodiUtilities.notification(kodiUtilities.getString(32113), s)
 
-    def doSync(self, manual: bool = False, silent: bool = False, library: str = "all") -> None:
+    def doSync(
+        self, manual: bool = False, silent: bool = False, library: str = "all"
+    ) -> None:
         # two syncs at once would add the same plays twice
         if self.syncThread and self.syncThread.is_alive():
             logger.debug("There already is a sync in progress.")
@@ -264,7 +266,9 @@ class syncThread(threading.Thread):
     _runSilent: bool = False
     _library: str = "all"
 
-    def __init__(self, isManual: bool = False, runSilent: bool = False, library: str = "all") -> None:
+    def __init__(
+        self, isManual: bool = False, runSilent: bool = False, library: str = "all"
+    ) -> None:
         threading.Thread.__init__(self)
         self.name = "retrak-sync"
         self._isManual = isManual
@@ -578,7 +582,9 @@ class ReTrakPlayer(xbmc.Player):
                             % foundShowAndEpInfo
                         )
                         splitShowAndEpInfo = re.split(
-                            r" (s\d\de\d\d)? ?\((\d\d\d\d)\) ", foundShowAndEpInfo, maxsplit=1
+                            r" (s\d\de\d\d)? ?\((\d\d\d\d)\) ",
+                            foundShowAndEpInfo,
+                            maxsplit=1,
                         )
                         logger.debug(
                             "[ReTrakPlayer] onAVStarted() - Post-split of show plus episode info: %s "
@@ -653,7 +659,9 @@ class ReTrakPlayer(xbmc.Player):
         xbmcgui.Window(10000).clearProperty("script.retrak.ids")
         xbmcgui.Window(10000).clearProperty("script.retrak.paused")
         if self._playing:
-            logger.debug("[ReTrakPlayer] onPlayBackEnded() - %s" % self.isPlayingVideo())
+            logger.debug(
+                "[ReTrakPlayer] onPlayBackEnded() - %s" % self.isPlayingVideo()
+            )
             self._playing = False
             self.plIndex = None
             data = {"action": "ended"}
@@ -693,7 +701,9 @@ class ReTrakPlayer(xbmc.Player):
     # called when user queues the next item
     def onQueueNextItem(self) -> None:
         if self._playing:
-            logger.debug("[ReTrakPlayer] onQueueNextItem() - %s" % self.isPlayingVideo())
+            logger.debug(
+                "[ReTrakPlayer] onQueueNextItem() - %s" % self.isPlayingVideo()
+            )
 
     # called when players speed changes. (eg. user FF/RW)
     def onPlayBackSpeedChanged(self, speed: int) -> None:

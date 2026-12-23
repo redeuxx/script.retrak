@@ -82,7 +82,9 @@ class FakeServer:
 
     def sent(self, method, path):
         path = "/api" + path
-        return [r[2] for r in self.requests if r[0] == method and r[1].split("?")[0] == path]
+        return [
+            r[2] for r in self.requests if r[0] == method and r[1].split("?")[0] == path
+        ]
 
 
 @pytest.fixture
@@ -185,7 +187,9 @@ def test_base_url(url, expected):
     assert retrakapi.buildBaseUrl(url) == expected
 
 
-@pytest.mark.parametrize("url", ["ftp://example.org", "file:///etc", "https://", "https://a/?b"])
+@pytest.mark.parametrize(
+    "url", ["ftp://example.org", "file:///etc", "https://", "https://a/?b"]
+)
 def test_base_url_invalid(url):
     with pytest.raises(ValueError):
         retrakapi.buildBaseUrl(url)
@@ -256,9 +260,19 @@ def test_clean_ids():
 def test_collection_never_sends_shows_without_episodes(api, server):
     server.routes["POST", "/api/sync/collection/remove"] = {}
     api.removeFromCollection(
-        {"shows": [{"title": "A", "ids": {"tmdb": 1}, "seasons": [{"number": 1, "episodes": []}]}]}
+        {
+            "shows": [
+                {
+                    "title": "A",
+                    "ids": {"tmdb": 1},
+                    "seasons": [{"number": 1, "episodes": []}],
+                }
+            ]
+        }
     )
-    assert server.sent("POST", "/sync/collection/remove") == [{"movies": [], "shows": []}]
+    assert server.sent("POST", "/sync/collection/remove") == [
+        {"movies": [], "shows": []}
+    ]
 
 
 def test_partial_answer_is_an_error(api, server):
@@ -342,7 +356,9 @@ def test_sync_movies(api, server, settings, kodi):
 def test_failed_read_changes_nothing(api, server, settings, kodi):
     settings["add_movies_to_retrak"] = settings["clean_retrak_movies"] = "true"
     kodi["VideoLibrary.GetMovies"] = {"movies": [kodi_movie(1, 11)]}
-    server.routes["GET", "/api/sync/collection/movies"] = [server_movie(99, collected_at="x")]
+    server.routes["GET", "/api/sync/collection/movies"] = [
+        server_movie(99, collected_at="x")
+    ]
     server.routes["GET", "/api/sync/watched/movies"] = (500, {})
     run_sync(api, "movies")
     assert [r for r in server.requests if r[0] != "GET"] == []
@@ -419,7 +435,11 @@ def test_disabled_sync_does_not_close_a_missing_dialog(api, monkeypatch):
 
 
 def test_one_play_for_several_versions_of_a_movie(api, server):
-    server.routes["GET", "/api/movies/tmdb/12"] = {"id": 120, "title": "M", "tmdb_id": 12}
+    server.routes["GET", "/api/movies/tmdb/12"] = {
+        "id": 120,
+        "title": "M",
+        "tmdb_id": 12,
+    }
     server.routes["POST", "/api/history"] = (201, {})
     assert api.addMoviesToHistory([{"ids": {"tmdb": "12"}}, {"ids": {"tmdb": 12}}]) == 1
     assert len(server.sent("POST", "/history")) == 1
@@ -427,7 +447,10 @@ def test_one_play_for_several_versions_of_a_movie(api, server):
 
 def test_rejected_play_does_not_stop_the_others(api, server):
     for number in (1, 2):
-        server.routes["GET", "/api/movies/tmdb/%d" % number] = {"id": number, "title": "M"}
+        server.routes["GET", "/api/movies/tmdb/%d" % number] = {
+            "id": number,
+            "title": "M",
+        }
     server.routes["POST", "/api/history"] = [(422, {}), (201, {})]
     assert api.addMoviesToHistory([{"ids": {"tmdb": 1}}, {"ids": {"tmdb": 2}}]) == 1
 
@@ -442,7 +465,9 @@ def test_other_ids_are_found_in_the_library(api, server):
         }
     )
     for ids in ({"tvdb": "77"}, {"imdb": "tt7"}):
-        assert api.getSummary("show", {"title": "Translated", "ids": ids})["item_id"] == 70
+        assert (
+            api.getSummary("show", {"title": "Translated", "ids": ids})["item_id"] == 70
+        )
     assert len(server.sent("GET", "/sync/collection/shows")) == 1
 
 
@@ -492,8 +517,14 @@ def test_scrobble_movie(api, server, settings, kodi, player, rated):
     kodi["VideoLibrary.GetMovieDetails"] = {"moviedetails": kodi_movie(1, 11)}
     server.routes.update(
         {
-            ("POST", "/api/scrobble/start"): (201, {"item_type": "movie", "item_id": 110}),
-            ("POST", "/api/scrobble/stop"): (201, {"item_type": "movie", "item_id": 110}),
+            ("POST", "/api/scrobble/start"): (
+                201,
+                {"item_type": "movie", "item_id": 110},
+            ),
+            ("POST", "/api/scrobble/stop"): (
+                201,
+                {"item_type": "movie", "item_id": 110},
+            ),
             ("GET", "/api/movies/110"): {"id": 110, "title": "M11", "year": 2000},
             ("GET", "/api/ratings/movie/110"): {"rating": 8},
         }
@@ -531,7 +562,12 @@ def test_multi_part_episode(api, server, settings, kodi, player, rated):
         server.routes["POST", "/api/scrobble/" + status] = (201, {"item_id": 1})
     player.time = 250.0
     s = scrobbler.Scrobbler(api)
-    data = {"type": "episode", "id": 1, "multi_episode_data": [1, 2], "multi_episode_count": 2}
+    data = {
+        "type": "episode",
+        "id": 1,
+        "multi_episode_data": [1, 2],
+        "multi_episode_count": 2,
+    }
     s.playbackStarted(data)
     for player.time in (450.0, 750.0):
         s.transitionCheck()
@@ -561,7 +597,9 @@ def live(monkeypatch, player, kodi):
     """Live TV, the labels are those of the current programme"""
     labels = {}
     monkeypatch.setattr(scrobbler.xbmc, "getCondVisibility", lambda name: True)
-    monkeypatch.setattr(scrobbler.xbmc, "getInfoLabel", lambda name: labels.get(name, ""))
+    monkeypatch.setattr(
+        scrobbler.xbmc, "getInfoLabel", lambda name: labels.get(name, "")
+    )
     monkeypatch.setattr(
         kodiUtilities,
         "getInfoLabelDetails",
@@ -601,7 +639,11 @@ def test_live_programme_ends(api, server, live, monkeypatch, late):
         s.transitionCheck()
     live("Two", "00:00:30")
     s.transitionCheck()
-    assert calls == [("start", "One", 50.0), ("stop", "One", 98.0), ("start", "Two", 1.0)]
+    assert calls == [
+        ("start", "One", 50.0),
+        ("stop", "One", 98.0),
+        ("start", "Two", 1.0),
+    ]
 
 
 @pytest.mark.parametrize("ticks", [0, 2])
@@ -630,7 +672,9 @@ def test_scrobble_by_title(api, server, player):
         ]
     }
     server.routes["POST", "/api/scrobble/start"] = (201, {"item_id": 30})
-    assert api.scrobble("movie", {"title": "Name", "year": 2000, "ids": {}}, -5, "start")
+    assert api.scrobble(
+        "movie", {"title": "Name", "year": 2000, "ids": {}}, -5, "start"
+    )
     assert server.sent("POST", "/scrobble/start") == [
         {"movie": {"ids": {"tmdb": 3}}, "progress": 0.0}
     ]
@@ -666,7 +710,9 @@ def test_rate(api, server, settings, kodi, current, kwargs, expected):
     sent = [(r[0], (r[2] or {}).get("rating")) for r in server.requests]
     assert sent == expected
     updates = [p for m, p in kodi["calls"] if m == "VideoLibrary.SetMovieDetails"]
-    assert updates == [{"movieid": 9, "userrating": kwargs.get("rating", 0)}] * len(expected)
+    assert updates == [{"movieid": 9, "userrating": kwargs.get("rating", 0)}] * len(
+        expected
+    )
 
 
 # SERVICE
@@ -683,7 +729,12 @@ def test_mark_show_watched(api, server, notified):
             ("POST", "/api/history"): (201, {}),
         }
     )
-    data = {"media_type": "show", "ids": {"tmdb": "7"}, "title": "S", "seasons": {"1": [1, 2]}}
+    data = {
+        "media_type": "show",
+        "ids": {"tmdb": "7"},
+        "title": "S",
+        "seasons": {"1": [1, 2]},
+    }
     service.ReTrakService().doMarkWatched(data)
     assert server.sent("POST", "/history") == [{"item_type": "episode", "item_id": 702}]
     assert notified[-1][1] == "1 S"
@@ -741,7 +792,9 @@ def test_script_marks_season_watched(api, kodi, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["x", "action=togglewatched"])
     labels = {"ListItem.DBTYPE": "season", "ListItem.DBID": "3"}
     monkeypatch.setattr(kodiUtilities.xbmc, "getInfoLabel", labels.get)
-    kodi["VideoLibrary.GetSeasonDetails"] = {"seasondetails": {"tvshowid": 5, "season": 2}}
+    kodi["VideoLibrary.GetSeasonDetails"] = {
+        "seasondetails": {"tvshowid": 5, "season": 2}
+    }
     kodi["VideoLibrary.GetTVShowDetails"] = {
         "tvshowdetails": {"title": "S", "year": 2001, "uniqueid": {"tmdb": "7"}}
     }

@@ -163,7 +163,9 @@ class SyncEpisodes:
             return
         shows = self.__compare(kodiShows, retrakShows)
         if not shows:
-            self.sync.UpdateProgress(end, line1=getString(32068), line2=getString(32104))
+            self.sync.UpdateProgress(
+                end, line1=getString(32068), line2=getString(32104)
+            )
             return
 
         self.__log("added to the ReTrak collection", shows)
@@ -184,7 +186,9 @@ class SyncEpisodes:
             return
         shows = self.__compare(retrakShows, kodiShows)
         if not shows:
-            self.sync.UpdateProgress(end, line1=getString(32077), line2=getString(32110))
+            self.sync.UpdateProgress(
+                end, line1=getString(32077), line2=getString(32110)
+            )
             return
 
         self.__log("removed from the ReTrak collection", shows)
@@ -204,7 +208,9 @@ class SyncEpisodes:
             return
         shows = self.__compare(kodiShows, retrakShows, watched=True)
         if not shows:
-            self.sync.UpdateProgress(end, line1=getString(32071), line2=getString(32106))
+            self.sync.UpdateProgress(
+                end, line1=getString(32071), line2=getString(32106)
+            )
             return
 
         self.__log("marked as watched on ReTrak", shows)
@@ -228,7 +234,9 @@ class SyncEpisodes:
             retrakShows, kodiShows, watched=True, restrict=True, collected=kodiCollected
         )
         if not shows:
-            self.sync.UpdateProgress(end, line1=getString(32074), line2=getString(32107))
+            self.sync.UpdateProgress(
+                end, line1=getString(32074), line2=getString(32107)
+            )
             return
 
         self.__log("marked as watched in Kodi", shows)
@@ -350,5 +358,6 @@ class SyncEpisodes:
                 for _, season, episode in self.__episodes([show])
             )
             logger.debug(
-                "[Episodes Sync] Will be %s: %s - %s" % (action, show["title"], episodes)
+                "[Episodes Sync] Will be %s: %s - %s"
+                % (action, show["title"], episodes)
             )

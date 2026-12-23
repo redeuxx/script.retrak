@@ -309,7 +309,9 @@ class ReTrakAPI:
             or self._searchMedia(media_type, media).get("tmdb")
         )
         if not tmdb:
-            raise ReTrakError("No TMDB id for %s '%s'" % (media_type, media.get("title")), 404)
+            raise ReTrakError(
+                "No TMDB id for %s '%s'" % (media_type, media.get("title")), 404
+            )
         key = (media_type, "tmdb", tmdb)
         if key not in self._items:
             self._items[key] = self._summary(
@@ -567,7 +569,9 @@ class ReTrakAPI:
     def getRating(self, item_type: str, item_id: int) -> int:
         """The user's rating of an item, 0 when it is not rated"""
         try:
-            return self.request("GET", "/ratings/%s/%d" % (item_type, item_id))["rating"]
+            return self.request("GET", "/ratings/%s/%d" % (item_type, item_id))[
+                "rating"
+            ]
         except ReTrakError as ex:
             if ex.status == 404:
                 return 0
@@ -646,7 +650,11 @@ class ReTrakAPI:
             for entry in self._getList(path):
                 movie = self._media(entry["movie"])
                 ids = movie["ids"]
-                key = ids.get("tmdb") or ids.get("imdb") or (movie["title"], movie["year"])
+                key = (
+                    ids.get("tmdb")
+                    or ids.get("imdb")
+                    or (movie["title"], movie["year"])
+                )
                 state = self._state(entry)
                 if key in movies:
                     # each list only knows about its own half of the state
@@ -736,11 +744,16 @@ class ReTrakAPI:
                 if not item.get("show_id"):
                     continue
                 show = self._getById("show", item["show_id"])
-                yield item["show_id"], self._media(show), item["season_number"], {
-                    "number": item["number"],
-                    "ids": {},
-                    "rating": entry["rating"],
-                }
+                yield (
+                    item["show_id"],
+                    self._media(show),
+                    item["season_number"],
+                    {
+                        "number": item["number"],
+                        "ids": {},
+                        "rating": entry["rating"],
+                    },
+                )
 
         return self._groupEpisodes(entries())
 
@@ -758,11 +771,16 @@ class ReTrakAPI:
                 if entry["progress"] <= 0:
                     continue
                 show, episode = self._media(entry["show"]), entry["episode"]
-                yield dumps(show["ids"], sort_keys=True), show, episode["season"], {
-                    "number": episode["number"],
-                    "ids": dict(episode.get("ids") or {}),
-                    "progress": entry["progress"],
-                }
+                yield (
+                    dumps(show["ids"], sort_keys=True),
+                    show,
+                    episode["season"],
+                    {
+                        "number": episode["number"],
+                        "ids": dict(episode.get("ids") or {}),
+                        "progress": entry["progress"],
+                    },
+                )
 
         return self._groupEpisodes(entries())
 
