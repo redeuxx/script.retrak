@@ -1,7 +1,7 @@
 # Kodi Media Center language file
-# Addon Name: Trakt
-# Addon id: script.trakt
-# Addon Provider: Trakt.tv, Razze
+# Addon Name: ReTrak
+# Addon id: script.retrak
+# Addon Provider: ReTrak.tv, Razze
 msgid ""
 msgstr ""
 "Project-Id-Version: XBMC Addons\n"
@@ -9,7 +9,7 @@ msgstr ""
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "PO-Revision-Date: 2025-08-28 22:31+0000\n"
 "Last-Translator: SecularSteve <fairfull.playing@gmail.com>\n"
-"Language-Team: Bosnian (Bosnia and Herzegovina) <https://kodi.weblate.cloud/projects/kodi-add-ons-scripts/script-trakt/bs_ba/>\n"
+"Language-Team: Bosnian (Bosnia and Herzegovina)\n"
 "Language: bs_BA\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -18,12 +18,12 @@ msgstr ""
 "X-Generator: Weblate 5.13\n"
 
 msgctxt "Addon Summary"
-msgid "TV and movie scrobbler for Trakt.tv"
-msgstr "TV i filmski skrobler za Trakt.tv"
+msgid "TV and movie scrobbler for ReTrak.tv"
+msgstr "TV i filmski skrobler za ReTrak.tv"
 
 msgctxt "Addon Description"
-msgid "Automatically scrobble all TV episodes and movies you are watching to Trakt.tv! Keep a comprehensive history of everything you've watched and be part of a global community of TV and movie enthusiasts. Sign up for a free account at http://trakt.tv and get a ton of features:[CR][CR]- Automatically scrobble what you're watching[CR]- Mobile apps for iPhone, iPad, Android, and Windows Phone[CR]- Share what you're watching (in real time) and rating to facebook and twitter[CR]- Personalized calendar so you never miss a TV show[CR]- Follow your friends and people you're interesed in[CR]- Use watchlists so you don't forget to what to watch[CR]- Track your media collections and impress your friends[CR]- Create custom lists around any topics you choose[CR]- Easily track your TV show progress across all seasons and episodes[CR]- Track your progress against industry lists such as the IMDb Top 250[CR]- Discover new shows and movies based on your viewing habits[CR]- Widgets for your forum signature[CR][CR]What can this addon do?[CR][CR]- Automatically scrobble all TV episodes and movies you are watching[CR]- Sync your TV episode and movie collections to Trakt (triggered after a library update)[CR]- Auto clean your Trakt collection so that it matches up with Kodi[CR]- Keep watched statuses synced between Kodi and Trakt[CR]- Rate movies and episode after watching them[CR][CR]Special thanks to all who contributed to this plugin! Check the commit history and changelog to see these talented developers."
-msgstr "Automatski pretražite sve TV epizode i filmove koje gledate na Trakt.tv! Vodite sveobuhvatnu historiju svega što ste gledali i postanite dio globalne zajednice TV i filmskih entuzijasta. Registrujte se za besplatan račun na http://trakt.tv i dobijte mnoštvo funkcija:[CR][CR]- Automatski skrobler koji pratite[CR]- Mobilne aplikacije za iPhone, iPad, Android i Windows Phone[CR]- Podijelite ono što gledate (u stvarnom vremenu) i ocjenu na Facebooku i Twitteru[CR]- Personalizirani kalendar kako nikada ne biste propustili TV emisiju[CR]- Pratite svoje prijatelje i ljude koji vas zanimaju[CR]- Koristite liste za praćenje kako ne biste zaboravili šta gledati[CR]- Pratite svoje medijske kolekcije i impresionirajte svoje prijatelje[CR]- Kreirajte prilagođene liste oko bilo koje teme koju odaberete[CR]- Lako pratite napredak svoje TV emisije kroz sve sezone i epizode[CR]- Pratite svoj napredak u odnosu na industrijske liste kao što je IMDb Top 250[CR]- Otkrijte nove emisije i filmove na osnovu vaših navika gledanja[CR]- Vidžeti za vaš potpis na forumu[CR][CR]Šta ovaj dodatak može učiniti?[CR][CR]- Automatski skrobler koji prati sve TV epizode i filmove koje gledate[CR]- Sinhronizujte svoje TV epizode i Kolekcije filmova u Traktu (aktivira se nakon ažuriranja biblioteke)[CR] - Automatsko čišćenje vaše Trakt kolekcije tako da se podudara s Kodijem[CR] - Sinhronizacija statusa gledanja između Kodija i Trakta[CR] - Ocjenjivanje filmova i epizoda nakon gledanja[CR][CR]Posebna zahvala svima koji su doprinijeli ovom dodatku! Provjerite historiju commita i dnevnik promjena kako biste vidjeli ove talentovane programere."
+msgid "Automatically scrobble all TV episodes and movies you are watching to ReTrak.tv! Keep a comprehensive history of everything you've watched and be part of a global community of TV and movie enthusiasts. Sign up for a free account at https://retrak.tv and get a ton of features:[CR][CR]- Automatically scrobble what you're watching[CR]- Mobile apps for iPhone, iPad, Android, and Windows Phone[CR]- Share what you're watching (in real time) and rating to facebook and twitter[CR]- Personalized calendar so you never miss a TV show[CR]- Follow your friends and people you're interesed in[CR]- Use watchlists so you don't forget to what to watch[CR]- Track your media collections and impress your friends[CR]- Create custom lists around any topics you choose[CR]- Easily track your TV show progress across all seasons and episodes[CR]- Track your progress against industry lists such as the IMDb Top 250[CR]- Discover new shows and movies based on your viewing habits[CR]- Widgets for your forum signature[CR][CR]What can this addon do?[CR][CR]- Automatically scrobble all TV episodes and movies you are watching[CR]- Sync your TV episode and movie collections to ReTrak (triggered after a library update)[CR]- Auto clean your ReTrak collection so that it matches up with Kodi[CR]- Keep watched statuses synced between Kodi and ReTrak[CR]- Rate movies and episode after watching them[CR][CR]Special thanks to all who contributed to this plugin! Check the commit history and changelog to see these talented developers."
+msgstr "Automatski pretražite sve TV epizode i filmove koje gledate na ReTrak.tv! Vodite sveobuhvatnu historiju svega što ste gledali i postanite dio globalne zajednice TV i filmskih entuzijasta. Registrujte se za besplatan račun na https://retrak.tv i dobijte mnoštvo funkcija:[CR][CR]- Automatski skrobler koji pratite[CR]- Mobilne aplikacije za iPhone, iPad, Android i Windows Phone[CR]- Podijelite ono što gledate (u stvarnom vremenu) i ocjenu na Facebooku i Twitteru[CR]- Personalizirani kalendar kako nikada ne biste propustili TV emisiju[CR]- Pratite svoje prijatelje i ljude koji vas zanimaju[CR]- Koristite liste za praćenje kako ne biste zaboravili šta gledati[CR]- Pratite svoje medijske kolekcije i impresionirajte svoje prijatelje[CR]- Kreirajte prilagođene liste oko bilo koje teme koju odaberete[CR]- Lako pratite napredak svoje TV emisije kroz sve sezone i epizode[CR]- Pratite svoj napredak u odnosu na industrijske liste kao što je IMDb Top 250[CR]- Otkrijte nove emisije i filmove na osnovu vaših navika gledanja[CR]- Vidžeti za vaš potpis na forumu[CR][CR]Šta ovaj dodatak može učiniti?[CR][CR]- Automatski skrobler koji prati sve TV epizode i filmove koje gledate[CR]- Sinhronizujte svoje TV epizode i Kolekcije filmova u ReTraku (aktivira se nakon ažuriranja biblioteke)[CR] - Automatsko čišćenje vaše ReTrak kolekcije tako da se podudara s Kodijem[CR] - Sinhronizacija statusa gledanja između Kodija i ReTraka[CR] - Ocjenjivanje filmova i epizoda nakon gledanja[CR][CR]Posebna zahvala svima koji su doprinijeli ovom dodatku! Provjerite historiju commita i dnevnik promjena kako biste vidjeli ove talentovane programere."
 
 msgctxt "#32000"
 msgid "General"
@@ -76,8 +76,8 @@ msgid "Show notification on scrobble"
 msgstr "Prikaži obavještenje na Scrobbleu"
 
 msgctxt "#32015"
-msgid "Trakt - Scrobbled successfully"
-msgstr "Trakt - Uspješno skroblovano"
+msgid "ReTrak - Scrobbled successfully"
+msgstr "ReTrak - Uspješno skroblovano"
 
 msgctxt "#32016"
 msgid "Exclusions"
@@ -98,15 +98,6 @@ msgstr "Isključi put"
 msgctxt "#32020"
 msgid "Folder's path (including subfolders)"
 msgstr "Putanja mape (uključujući podmape)"
-
-# empty strings from id 32021 to 32022
-msgctxt "#32023"
-msgid "Can not connect to Trakt"
-msgstr "Ne mogu se povezati s Traktom"
-
-msgctxt "#32024"
-msgid "Error"
-msgstr "Greška"
 
 # empty string with id 32025
 msgctxt "#32026"
@@ -166,24 +157,24 @@ msgid "Unrate this episode"
 msgstr "Poništi ocjenu ove epizode"
 
 msgctxt "#32040"
-msgid "Trakt - Rating submitted successfully"
-msgstr "Trakt - Ocjena uspješno poslana"
+msgid "ReTrak - Rating submitted successfully"
+msgstr "ReTrak - Ocjena uspješno poslana"
 
 msgctxt "#32041"
-msgid "Trakt - Already rated"
-msgstr "Trakt - Već ocijenjeno"
+msgid "ReTrak - Already rated"
+msgstr "ReTrak - Već ocijenjeno"
 
 msgctxt "#32042"
-msgid "Trakt - Unrated successfully"
-msgstr "Trakt - Uspješno odstranjeno"
+msgid "ReTrak - Unrated successfully"
+msgstr "ReTrak - Uspješno odstranjeno"
 
 msgctxt "#32043"
-msgid "Trakt - Already has the same rating"
-msgstr "Trakt - Već ima istu ocjenu"
+msgid "ReTrak - Already has the same rating"
+msgstr "ReTrak - Već ima istu ocjenu"
 
 msgctxt "#32044"
-msgid "Trakt - Problem submitting rating"
-msgstr "Trakt - Problem pri slanju ocjene"
+msgid "ReTrak - Problem submitting rating"
+msgstr "ReTrak - Problem pri slanju ocjene"
 
 msgctxt "#32045"
 msgid "Synchronize"
@@ -194,32 +185,32 @@ msgid "Movies"
 msgstr "Filmovi"
 
 msgctxt "#32047"
-msgid "Add new movies to Trakt collection"
-msgstr "Dodajte nove filmove u Trakt kolekciju"
+msgid "Add new movies to ReTrak collection"
+msgstr "Dodajte nove filmove u ReTrak kolekciju"
 
 msgctxt "#32048"
-msgid "Add watched movies to Trakt history"
-msgstr "Dodajte gledane filmove u Trakt historiju"
+msgid "Add watched movies to ReTrak history"
+msgstr "Dodajte gledane filmove u ReTrak historiju"
 
 msgctxt "#32049"
-msgid "Mark movies from Trakt history as watched in Kodi"
-msgstr "Označi filmove iz Trakt historije kao gledane u Kodiju"
+msgid "Mark movies from ReTrak history as watched in Kodi"
+msgstr "Označi filmove iz ReTrak historije kao gledane u Kodiju"
 
 msgctxt "#32050"
 msgid "TV Episodes"
 msgstr "TV epizode"
 
 msgctxt "#32051"
-msgid "Add new TV episodes to Trakt collection"
-msgstr "Dodajte nove TV epizode u Trakt kolekciju"
+msgid "Add new TV episodes to ReTrak collection"
+msgstr "Dodajte nove TV epizode u ReTrak kolekciju"
 
 msgctxt "#32052"
-msgid "Add watched TV episodes to Trakt history"
-msgstr "Dodajte gledane TV epizode u Trakt historiju"
+msgid "Add watched TV episodes to ReTrak history"
+msgstr "Dodajte gledane TV epizode u ReTrak historiju"
 
 msgctxt "#32053"
-msgid "Mark TV episodes from Trakt history as watched in Kodi"
-msgstr "Označi TV epizode iz Trakt historije kao gledane u Kodiju"
+msgid "Mark TV episodes from ReTrak history as watched in Kodi"
+msgstr "Označi TV epizode iz ReTrak historije kao gledane u Kodiju"
 
 msgctxt "#32054"
 msgid "Service"
@@ -234,12 +225,12 @@ msgid "Show sync notifications"
 msgstr "Prikaži obavještenja o sinhronizaciji"
 
 msgctxt "#32057"
-msgid "Remove deleted movies from Trakt collection"
-msgstr "Uklonite izbrisane filmove iz Trakt kolekcije"
+msgid "Remove deleted movies from ReTrak collection"
+msgstr "Uklonite izbrisane filmove iz ReTrak kolekcije"
 
 msgctxt "#32058"
-msgid "Remove deleted TV episodes from Trakt collection"
-msgstr "Uklonite izbrisane TV epizode iz Trakt kolekcije"
+msgid "Remove deleted TV episodes from ReTrak collection"
+msgstr "Uklonite izbrisane TV epizode iz ReTrak kolekcije"
 
 # empty string with id 32059
 msgctxt "#32060"
@@ -255,12 +246,12 @@ msgid "Sync complete"
 msgstr "Sinhronizacija završena"
 
 msgctxt "#32063"
-msgid "%i movie(s) will be added to Trakt collection"
-msgstr "%i filmova će biti dodano u Trakt kolekciju"
+msgid "%i movie(s) will be added to ReTrak collection"
+msgstr "%i filmova će biti dodano u ReTrak kolekciju"
 
 msgctxt "#32064"
-msgid "%i movie playcount(s) will be updated on Trakt"
-msgstr "Broj reprodukcija filmova (%i) bit će ažuriran na Traktu"
+msgid "%i movie playcount(s) will be updated on ReTrak"
+msgstr "Broj reprodukcija filmova (%i) bit će ažuriran na ReTraku"
 
 msgctxt "#32065"
 msgid "%i movie(s) playcount will be updated in Kodi"
@@ -271,32 +262,24 @@ msgid "Movie Sync Complete"
 msgstr "Sinhronizacija filma završena"
 
 msgctxt "#32067"
-msgid "Going to add %i show(s) to Trakt collection"
-msgstr "Dodat ću %i emisija u Trakt kolekciju"
+msgid "Going to add %i show(s) to ReTrak collection"
+msgstr "Dodat ću %i emisija u ReTrak kolekciju"
 
 msgctxt "#32068"
-msgid "Checking for episodes missing from Trakt collection"
-msgstr "Provjera epizoda koje nedostaju u Trakt kolekciji"
-
-msgctxt "#32069"
-msgid "%i of %i show(s) have episodes added to Trakt collection"
-msgstr "Epizode za %i od %i emisija su dodane u Trakt kolekciju"
+msgid "Checking for episodes missing from ReTrak collection"
+msgstr "Provjera epizoda koje nedostaju u ReTrak kolekciji"
 
 msgctxt "#32070"
 msgid "Going to update %i show(s) missing watched status"
 msgstr "Ažurirat ću %i emisija kojima nedostaje status gledanja"
 
 msgctxt "#32071"
-msgid "Checking watched episodes on Trakt"
-msgstr "Provjera gledanih epizoda na Traktu"
+msgid "Checking watched episodes on ReTrak"
+msgstr "Provjera gledanih epizoda na ReTraku"
 
 msgctxt "#32072"
 msgid "%i show(s) had missing watched status"
 msgstr "%i emisija nije imalo status gledanja"
-
-msgctxt "#32073"
-msgid "%i episodes are being updated"
-msgstr "Ažurira se %i epizoda"
 
 msgctxt "#32074"
 msgid "Checking watched episodes on Kodi"
@@ -307,16 +290,12 @@ msgid "Episode Sync Complete"
 msgstr "Sinhronizacija epizode završena"
 
 msgctxt "#32076"
-msgid "%i movie(s) will be removed from Trakt collection"
-msgstr "%i filmova će biti uklonjeno iz Trakt kolekcije"
+msgid "%i movie(s) will be removed from ReTrak collection"
+msgstr "%i filmova će biti uklonjeno iz ReTrak kolekcije"
 
 msgctxt "#32077"
-msgid "Cleaning Trakt TV show collection"
-msgstr "Kolekcija TV emisija Cleaning Trakt"
-
-msgctxt "#32078"
-msgid "episodes are being removed"
-msgstr "epizode se uklanjaju"
+msgid "Cleaning ReTrak TV show collection"
+msgstr "Kolekcija TV emisija Cleaning ReTrak"
 
 msgctxt "#32079"
 msgid "Loading movies from Kodi"
@@ -327,32 +306,28 @@ msgid "Movies loaded from Kodi"
 msgstr "Filmovi učitani sa Kodija"
 
 msgctxt "#32081"
-msgid "Retrieving movie collection from Trakt"
-msgstr "Preuzimanje kolekcije filmova iz Trakt-a"
-
-msgctxt "#32082"
-msgid "Retrieving watched movies from Trakt"
-msgstr "Preuzimanje gledanih filmova iz Trakt-a"
+msgid "Retrieving movie collection from ReTrak"
+msgstr "Preuzimanje kolekcije filmova iz ReTrak-a"
 
 msgctxt "#32083"
-msgid "Retrieved movie data from Trakt"
-msgstr "Podaci o filmu preuzeti sa Trakt-a"
+msgid "Retrieved movie data from ReTrak"
+msgstr "Podaci o filmu preuzeti sa ReTrak-a"
 
 msgctxt "#32084"
-msgid "Trakt movie collection is up to date, no movies to add"
-msgstr "Kolekcija filmova Trakt je ažurirana, nema filmova za dodavanje"
+msgid "ReTrak movie collection is up to date, no movies to add"
+msgstr "Kolekcija filmova ReTrak je ažurirana, nema filmova za dodavanje"
 
 msgctxt "#32085"
-msgid "%i movie(s) were added to your Trakt collection"
-msgstr "%i filmova je dodano u vašu Trakt kolekciju"
+msgid "%i movie(s) were added to your ReTrak collection"
+msgstr "%i filmova je dodano u vašu ReTrak kolekciju"
 
 msgctxt "#32086"
-msgid "Trakt movie playcounts are up to date"
-msgstr "Broj reprodukcija filmova na Traktu je ažuriran"
+msgid "ReTrak movie playcounts are up to date"
+msgstr "Broj reprodukcija filmova na ReTraku je ažuriran"
 
 msgctxt "#32087"
-msgid "Playcounts updated for %i movie(s) on Trakt"
-msgstr "Broj reprodukcija ažuriran za %i filmova na Trakt-u"
+msgid "Playcounts updated for %i movie(s) on ReTrak"
+msgstr "Broj reprodukcija ažuriran za %i filmova na ReTrak-u"
 
 msgctxt "#32088"
 msgid "Kodi movie playcounts are up to date"
@@ -367,16 +342,12 @@ msgid "Playcounts updated for %i movie(s) in Kodi"
 msgstr "Broj reprodukcija ažuriran za %i filmova u Kodiju"
 
 msgctxt "#32091"
-msgid "Trakt movie collection is up to date, no movies removed"
-msgstr "Kolekcija filmova Trakta je ažurirana, nijedan film nije uklonjen"
+msgid "ReTrak movie collection is up to date, no movies removed"
+msgstr "Kolekcija filmova ReTraka je ažurirana, nijedan film nije uklonjen"
 
 msgctxt "#32092"
-msgid "%i movie(s) were removed from your Trakt collection"
-msgstr "Broj filmova je uklonjen iz vaše Trakt kolekcije: %i"
-
-msgctxt "#32093"
-msgid "Updating %i of %i movie playcount(s) on Trakt"
-msgstr "Ažuriranje broja reprodukcija filmova (%i od %i) na Trakt-u"
+msgid "%i movie(s) were removed from your ReTrak collection"
+msgstr "Broj filmova je uklonjen iz vaše ReTrak kolekcije: %i"
 
 msgctxt "#32094"
 msgid "Loading episode data from Kodi"
@@ -399,36 +370,32 @@ msgid "Loaded episode data from Kodi"
 msgstr "Učitani podaci o epizodama iz Kodija"
 
 msgctxt "#32099"
-msgid "Loading episode data from Trakt"
-msgstr "Učitavanje podataka o epizodi iz Trakt-a"
+msgid "Loading episode data from ReTrak"
+msgstr "Učitavanje podataka o epizodi iz ReTrak-a"
 
 msgctxt "#32100"
-msgid "Retrieving episode collection from Trakt"
-msgstr "Preuzimanje kolekcije epizoda iz Trakt-a"
+msgid "Retrieving episode collection from ReTrak"
+msgstr "Preuzimanje kolekcije epizoda iz ReTrak-a"
 
 msgctxt "#32101"
-msgid "Retrieving watched episodes from Trakt"
-msgstr "Preuzimanje gledanih epizoda sa Trakt-a"
-
-msgctxt "#32102"
-msgid "Parsing episode data %i of %i from Trakt"
-msgstr "Raščlanjivanje podataka o epizodi %i od %i iz Trakt-a"
+msgid "Retrieving watched episodes from ReTrak"
+msgstr "Preuzimanje gledanih epizoda sa ReTrak-a"
 
 msgctxt "#32103"
-msgid "Retrieved episode data from Trakt"
-msgstr "Podaci o epizodi preuzeti sa Trakt-a"
+msgid "Retrieved episode data from ReTrak"
+msgstr "Podaci o epizodi preuzeti sa ReTrak-a"
 
 msgctxt "#32104"
-msgid "Trakt episode collection is up to date, no episodes to add"
-msgstr "Kolekcija epizoda Trakta je ažurirana, nema epizoda za dodavanje"
+msgid "ReTrak episode collection is up to date, no episodes to add"
+msgstr "Kolekcija epizoda ReTraka je ažurirana, nema epizoda za dodavanje"
 
 msgctxt "#32105"
-msgid "%i episode(s) were added to your Trakt collection"
-msgstr "%i epizoda je dodano u vašu Trakt kolekciju"
+msgid "%i episode(s) were added to your ReTrak collection"
+msgstr "%i epizoda je dodano u vašu ReTrak kolekciju"
 
 msgctxt "#32106"
-msgid "Trakt episode playcounts are up to date"
-msgstr "Broj reprodukcija epizoda Trakta je ažuriran"
+msgid "ReTrak episode playcounts are up to date"
+msgstr "Broj reprodukcija epizoda ReTraka je ažuriran"
 
 msgctxt "#32107"
 msgid "Kodi episode playcounts are up to date"
@@ -443,24 +410,24 @@ msgid "Playcounts updated for %i show(s) in Kodi"
 msgstr "Broj reprodukcija ažuriran za %i emisija u Kodiju"
 
 msgctxt "#32110"
-msgid "Trakt episode collection is clean, no episodes to remove"
-msgstr "Kolekcija epizoda Trakta je čista, nema epizoda za uklanjanje"
+msgid "ReTrak episode collection is clean, no episodes to remove"
+msgstr "Kolekcija epizoda ReTraka je čista, nema epizoda za uklanjanje"
 
 msgctxt "#32111"
-msgid "%i episode(s) are being removed from your Trakt collection"
-msgstr "Epizoda(e) se uklanjaju iz vaše Trakt kolekcije: %i"
+msgid "%i episode(s) are being removed from your ReTrak collection"
+msgstr "Epizoda(e) se uklanjaju iz vaše ReTrak kolekcije: %i"
 
 msgctxt "#32112"
-msgid "%i episode(s) were removed from your Trakt collection"
-msgstr "Broj epizoda je uklonjen iz vaše Trakt kolekcije: %i"
+msgid "%i episode(s) were removed from your ReTrak collection"
+msgstr "Broj epizoda je uklonjen iz vaše ReTrak kolekcije: %i"
 
 msgctxt "#32113"
-msgid "Trakt - Marked as watched"
-msgstr "Trakt - Označeno kao gledano"
+msgid "ReTrak - Marked as watched"
+msgstr "ReTrak - Označeno kao gledano"
 
 msgctxt "#32114"
-msgid "Trakt - Failed marking as watched"
-msgstr "Trakt - Označavanje kao gledano nije uspjelo"
+msgid "ReTrak - Failed marking as watched"
+msgstr "ReTrak - Označavanje kao gledano nije uspjelo"
 
 msgctxt "#32115"
 msgid "%d episode(s) of '%s'"
@@ -479,36 +446,16 @@ msgid "Sync episode playback progress to Kodi"
 msgstr "Sinhronizacija napretka reprodukcije epizode sa Kodi-jem"
 
 msgctxt "#32119"
-msgid "Retrieving episode playback progress from Trakt"
-msgstr "Preuzimanje napretka reprodukcije epizode iz Trakt-a"
-
-msgctxt "#32120"
-msgid "Parsing episode playback progress %i of %i from Trakt"
-msgstr "Raščlanjivanje napretka reprodukcije epizode %i od %i iz Trakt-a"
-
-msgctxt "#32121"
-msgid "Retrieved episode playback progress from Trakt"
-msgstr "Preuzet napredak reprodukcije epizode sa Trakt-a"
+msgid "Retrieving episode playback progress from ReTrak"
+msgstr "Preuzimanje napretka reprodukcije epizode iz ReTrak-a"
 
 msgctxt "#32122"
-msgid "Retrieving movie playback progress from Trakt"
-msgstr "Preuzimanje napretka reprodukcije filma iz Trakt-a"
-
-msgctxt "#32123"
-msgid "Parsing movie playback progress %i of %i from Trakt"
-msgstr "Raščlanjivanje napretka reprodukcije filma %i od %i iz Trakt-a"
-
-msgctxt "#32124"
-msgid "Retrieved movie playback progress from Trakt"
-msgstr "Preuzet napredak reprodukcije filma sa Trakt-a"
+msgid "Retrieving movie playback progress from ReTrak"
+msgstr "Preuzimanje napretka reprodukcije filma iz ReTrak-a"
 
 msgctxt "#32125"
 msgid "Kodi movie playback progress is up to date"
 msgstr "Napredak reprodukcije Kodi filmova je ažuriran"
-
-msgctxt "#32126"
-msgid "%i movie(s) playback progress will be updated in Kodi"
-msgstr "Napredak reprodukcije %i filma(a) bit će ažuriran u Kodiju"
 
 msgctxt "#32127"
 msgid "Updating %i of %i movie(s) playback progress in Kodi"
@@ -578,76 +525,22 @@ msgctxt "#32143"
 msgid "Synchronize library"
 msgstr "Sinhroniziraj biblioteku"
 
-msgctxt "#32144"
-msgid "How do I authorize the trakt addon to access my trakt.tv account?"
-msgstr "Kako da autorizujem trakt dodatak za pristup mom trakt.tv računu?"
-
-# empty strings from id 32145 to 32146
-msgctxt "#32147"
-msgid "Trakt.tv PIN Authorization Failed"
-msgstr "Autorizacija PIN-a za Trakt.tv nije uspjela"
-
 # empty string with id 32148
 msgctxt "#32149"
 msgid "Rate this Season"
 msgstr "Ocijenite ovu sezonu"
-
-msgctxt "#32150"
-msgid "You will be reminded in 24 hours"
-msgstr "Dobit ćete podsjetnik za 24 sata"
-
-msgctxt "#32151"
-msgid "Use Addon Settings later if you change your mind"
-msgstr "Koristite postavke dodataka kasnije ako se predomislite"
-
-msgctxt "#32152"
-msgid "Trakt Authorization Complete"
-msgstr "Autorizacija Trakt-a završena"
-
-msgctxt "#32153"
-msgid "Trakt Account Authorization"
-msgstr "Autorizacija Trakt računa"
-
-msgctxt "#32154"
-msgid "Authorize"
-msgstr "Autorizuj"
-
-msgctxt "#32155"
-msgid "Remind Me Later"
-msgstr "Podsjeti me kasnije"
-
-msgctxt "#32156"
-msgid "No Thanks"
-msgstr "Ne, hvala"
-
-msgctxt "#32157"
-msgid "Account Authorization"
-msgstr "Autorizacija računa"
-
-# empty string with id 32158
-msgctxt "#32159"
-msgid "Visit {0} or scan the QR code."
-msgstr "Posjetite {0} ili skenirajte QR kod."
-
-msgctxt "#32162"
-msgid "The trakt addon CAN NOT be used without authorizing it to access your trakt.tv account."
-msgstr "Dodatak trakt se NE MOŽE koristiti bez autorizacije pristupa vašem trakt.tv računu."
-
-msgctxt "#32163"
-msgid "User"
-msgstr "Korisnik"
 
 msgctxt "#32164"
 msgid "Fallback to Title/Year matching if necessary"
 msgstr "Po potrebi se vraća na podudaranje naslova/godine"
 
 msgctxt "#32165"
-msgid "Trakt - Added to watchlist"
-msgstr "Trakt - Dodano na listu za praćenje"
+msgid "ReTrak - Added to watchlist"
+msgstr "ReTrak - Dodano na listu za praćenje"
 
 msgctxt "#32166"
-msgid "Trakt - Failed adding to watchlist"
-msgstr "Trakt - Dodavanje na listu za praćenje nije uspjelo"
+msgid "ReTrak - Failed adding to watchlist"
+msgstr "ReTrak - Dodavanje na listu za praćenje nije uspjelo"
 
 msgctxt "#32167"
 msgid "Offset scrobble start by X minutes"
@@ -660,10 +553,6 @@ msgstr "Sinhronizacija ocjena"
 msgctxt "#32169"
 msgid "Kodi movie ratings are up to date"
 msgstr "Ocjene filmova na Kodiju su ažurirane"
-
-msgctxt "#32170"
-msgid "%i movie(s) ratings will be updated in Kodi"
-msgstr "Ocjene filmova (%i) će biti ažurirane u Kodiju"
 
 msgctxt "#32171"
 msgid "Updating %i of %i movie ratings in Kodi"
@@ -698,20 +587,20 @@ msgid "Ratings updated for %i show(s) in Kodi"
 msgstr "Ocjene ažurirane za %i emisija u Kodiju"
 
 msgctxt "#32179"
-msgid "Trakt movie ratings are up to date"
-msgstr "Ocjene filmova na Traktu su ažurirane"
+msgid "ReTrak movie ratings are up to date"
+msgstr "Ocjene filmova na ReTraku su ažurirane"
 
 msgctxt "#32180"
-msgid "%i movie ratings will be updated on Trakt"
-msgstr "Ocjene filmova za %i bit će ažurirane na Traktu"
+msgid "%i movie ratings will be updated on ReTrak"
+msgstr "Ocjene filmova za %i bit će ažurirane na ReTraku"
 
 msgctxt "#32181"
-msgid "Trakt show ratings are up to date"
-msgstr "Ocjene emisije Trakt su ažurirane"
+msgid "ReTrak show ratings are up to date"
+msgstr "Ocjene emisije ReTrak su ažurirane"
 
 msgctxt "#32182"
-msgid "%i show ratings will be updated on Trakt"
-msgstr "Ocjene emisija (%i) bit će ažurirane na Traktu"
+msgid "%i show ratings will be updated on ReTrak"
+msgstr "Ocjene emisija (%i) bit će ažurirane na ReTraku"
 
 msgctxt "#32183"
 msgid "Attempt to scrobble MythTV PVR recordings"
@@ -734,8 +623,8 @@ msgid "Override proxy"
 msgstr "Nadjačaj proxy"
 
 msgctxt "#42187"
-msgid "Always enable a proxy, regardless of the kodi configuration. The default value is from the kodi configuration, but can be overriden below. The trakt plugin currently only supports HTTP or HTTPS proxies where kodi also supports SOCKS proxies."
-msgstr "Uvijek omogući proxy, bez obzira na konfiguraciju Kodija. Zadana vrijednost je iz konfiguracije Kodija, ali se može poništiti u nastavku. Dodatak trakt trenutno podržava samo HTTP ili HTTPS proxyje, dok Kodi također podržava SOCKS proxyje."
+msgid "Always enable a proxy, regardless of the kodi configuration. The default value is from the kodi configuration, but can be overriden below. The ReTrak plugin currently only supports HTTP or HTTPS proxies where kodi also supports SOCKS proxies."
+msgstr "Uvijek omogući proxy, bez obzira na konfiguraciju Kodija. Zadana vrijednost je iz konfiguracije Kodija, ali se može poništiti u nastavku. Dodatak ReTrak trenutno podržava samo HTTP ili HTTPS proxyje, dok Kodi također podržava SOCKS proxyje."
 
 msgctxt "#32188"
 msgid "Proxy URI"

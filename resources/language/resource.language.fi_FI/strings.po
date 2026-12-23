@@ -1,7 +1,7 @@
 # Kodi Media Center language file
-# Addon Name: Trakt
-# Addon id: script.trakt
-# Addon Provider: Trakt.tv, Razze
+# Addon Name: ReTrak
+# Addon id: script.retrak
+# Addon Provider: ReTrak.tv, Razze
 msgid ""
 msgstr ""
 "Project-Id-Version: XBMC Addons\n"
@@ -9,7 +9,7 @@ msgstr ""
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "PO-Revision-Date: 2022-07-08 10:14+0000\n"
 "Last-Translator: Oskari Lavinto <olavinto@protonmail.com>\n"
-"Language-Team: Finnish <https://kodi.weblate.cloud/projects/kodi-add-ons-scripts/script-trakt/fi_fi/>\n"
+"Language-Team: Finnish\n"
 "Language: fi_FI\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -18,12 +18,12 @@ msgstr ""
 "X-Generator: Weblate 4.13\n"
 
 msgctxt "Addon Summary"
-msgid "TV and movie scrobbler for Trakt.tv"
-msgstr "Sarjojen ja elokuvien katselutilanteen Trakt.tv-kirjaus"
+msgid "TV and movie scrobbler for ReTrak.tv"
+msgstr "Sarjojen ja elokuvien katselutilanteen ReTrak.tv-kirjaus"
 
 msgctxt "Addon Description"
-msgid "Automatically scrobble all TV episodes and movies you are watching to Trakt.tv! Keep a comprehensive history of everything you've watched and be part of a global community of TV and movie enthusiasts. Sign up for a free account at http://trakt.tv and get a ton of features:[CR][CR]- Automatically scrobble what you're watching[CR]- Mobile apps for iPhone, iPad, Android, and Windows Phone[CR]- Share what you're watching (in real time) and rating to facebook and twitter[CR]- Personalized calendar so you never miss a TV show[CR]- Follow your friends and people you're interesed in[CR]- Use watchlists so you don't forget to what to watch[CR]- Track your media collections and impress your friends[CR]- Create custom lists around any topics you choose[CR]- Easily track your TV show progress across all seasons and episodes[CR]- Track your progress against industry lists such as the IMDb Top 250[CR]- Discover new shows and movies based on your viewing habits[CR]- Widgets for your forum signature[CR][CR]What can this addon do?[CR][CR]- Automatically scrobble all TV episodes and movies you are watching[CR]- Sync your TV episode and movie collections to Trakt (triggered after a library update)[CR]- Auto clean your Trakt collection so that it matches up with Kodi[CR]- Keep watched statuses synced between Kodi and Trakt[CR]- Rate movies and episode after watching them[CR][CR]Special thanks to all who contributed to this plugin! Check the commit history and changelog to see these talented developers."
-msgstr "Kirjaa kaikki katsomasi sarjojen jaksot ja elokuvat Trakt.tv-kokoelmaasi automaattisesti! Säilytä kattava historia kaikesta katsomastasi ja osallistu maailmanlaajuiseen sarja- ja elokuvaharrastajien yhteisöön. Luo ilmainen tili osoitteessa http://trakt.tv ja hanki useita lisäominaisuuksia:[CR][CR]- Kirjaa automaattisesti mitä katsot[CR]- Mobiilisovellukset iPhone-, iPad-, Android- ja Windows Phone -alustoille[CR]- Jaa mitä katselet ja arvioit reaaliaikaisesti Facebookissa ja Twitterissä[CR]- Henkilökohtainen kalenteri, jotteivat sarjojen jaksot jää koskaan katsomatta[CR]- Seuraa kavereita ja kiinnostavia henkilöitä[CR]- Katselulistojen avulla et unohda mitä olit katsomassa[CR]- Seuraa mediakokoelmiasi ja tee vaikutus kavereihisi[CR]- Luo omia listoja mistä tahansa valitsemistasi aiheista[CR]- Pidä kirjaa sarjojen jokaisen kauden ja jakson katselutilanteesta[CR]- Pidä kirjaa katselutilanteestasi alan listoilla, kuten IMDb Top 250[CR]- Löydä uusia sarjoja ja elokuvia katselutottumustesi perusteella[CR]- Widgettejä, joita voit käyttää allekirjoituksissasi keskustelupalstoilla[CR][CR]Mitä tämä lisäosa tekee?[CR][CR]- Kirjaa automaattisesti kaikki sarja- ja elokuvakatselusi[CR]- Synkronoi sarja- ja elokuvakokoelmasi Trakt-kokoelmaasi (käynnistyy kirjastopäivityksen jälkeen)[CR] - Siivoaa Trakt-kokoelmasi automaattisesti vastaamaan Kodin kirjastoa[CR]- Synkronoi katselutilanteet Kodin ja Traktin välillä[CR] - Arvioi elokuvat ja jaksot niiden katselun päätyttyä helposti[CR][CR]Erityiskiitos lisäosan kehitykseen osallistuneille! Näet nämä lahjakkaat kehittäjät muutoshistoriasta."
+msgid "Automatically scrobble all TV episodes and movies you are watching to ReTrak.tv! Keep a comprehensive history of everything you've watched and be part of a global community of TV and movie enthusiasts. Sign up for a free account at https://retrak.tv and get a ton of features:[CR][CR]- Automatically scrobble what you're watching[CR]- Mobile apps for iPhone, iPad, Android, and Windows Phone[CR]- Share what you're watching (in real time) and rating to facebook and twitter[CR]- Personalized calendar so you never miss a TV show[CR]- Follow your friends and people you're interesed in[CR]- Use watchlists so you don't forget to what to watch[CR]- Track your media collections and impress your friends[CR]- Create custom lists around any topics you choose[CR]- Easily track your TV show progress across all seasons and episodes[CR]- Track your progress against industry lists such as the IMDb Top 250[CR]- Discover new shows and movies based on your viewing habits[CR]- Widgets for your forum signature[CR][CR]What can this addon do?[CR][CR]- Automatically scrobble all TV episodes and movies you are watching[CR]- Sync your TV episode and movie collections to ReTrak (triggered after a library update)[CR]- Auto clean your ReTrak collection so that it matches up with Kodi[CR]- Keep watched statuses synced between Kodi and ReTrak[CR]- Rate movies and episode after watching them[CR][CR]Special thanks to all who contributed to this plugin! Check the commit history and changelog to see these talented developers."
+msgstr "Kirjaa kaikki katsomasi sarjojen jaksot ja elokuvat ReTrak.tv-kokoelmaasi automaattisesti! Säilytä kattava historia kaikesta katsomastasi ja osallistu maailmanlaajuiseen sarja- ja elokuvaharrastajien yhteisöön. Luo ilmainen tili osoitteessa https://retrak.tv ja hanki useita lisäominaisuuksia:[CR][CR]- Kirjaa automaattisesti mitä katsot[CR]- Mobiilisovellukset iPhone-, iPad-, Android- ja Windows Phone -alustoille[CR]- Jaa mitä katselet ja arvioit reaaliaikaisesti Facebookissa ja Twitterissä[CR]- Henkilökohtainen kalenteri, jotteivat sarjojen jaksot jää koskaan katsomatta[CR]- Seuraa kavereita ja kiinnostavia henkilöitä[CR]- Katselulistojen avulla et unohda mitä olit katsomassa[CR]- Seuraa mediakokoelmiasi ja tee vaikutus kavereihisi[CR]- Luo omia listoja mistä tahansa valitsemistasi aiheista[CR]- Pidä kirjaa sarjojen jokaisen kauden ja jakson katselutilanteesta[CR]- Pidä kirjaa katselutilanteestasi alan listoilla, kuten IMDb Top 250[CR]- Löydä uusia sarjoja ja elokuvia katselutottumustesi perusteella[CR]- Widgettejä, joita voit käyttää allekirjoituksissasi keskustelupalstoilla[CR][CR]Mitä tämä lisäosa tekee?[CR][CR]- Kirjaa automaattisesti kaikki sarja- ja elokuvakatselusi[CR]- Synkronoi sarja- ja elokuvakokoelmasi ReTrak-kokoelmaasi (käynnistyy kirjastopäivityksen jälkeen)[CR] - Siivoaa ReTrak-kokoelmasi automaattisesti vastaamaan Kodin kirjastoa[CR]- Synkronoi katselutilanteet Kodin ja ReTrakin välillä[CR] - Arvioi elokuvat ja jaksot niiden katselun päätyttyä helposti[CR][CR]Erityiskiitos lisäosan kehitykseen osallistuneille! Näet nämä lahjakkaat kehittäjät muutoshistoriasta."
 
 msgctxt "#32000"
 msgid "General"
@@ -75,8 +75,8 @@ msgid "Show notification on scrobble"
 msgstr "Ilmoita kirjauksesta"
 
 msgctxt "#32015"
-msgid "Trakt - Scrobbled successfully"
-msgstr "Trakt - Kirjaus suoritettiin"
+msgid "ReTrak - Scrobbled successfully"
+msgstr "ReTrak - Kirjaus suoritettiin"
 
 msgctxt "#32016"
 msgid "Exclusions"
@@ -97,14 +97,6 @@ msgstr "Älä kirjaa sijaintia"
 msgctxt "#32020"
 msgid "Folder's path (including subfolders)"
 msgstr "Kansion sijainti (sisältäen alikansiot)"
-
-msgctxt "#32023"
-msgid "Can not connect to Trakt"
-msgstr "Trakt ei ole tavoitettavissa"
-
-msgctxt "#32024"
-msgid "Error"
-msgstr "Virhe"
 
 msgctxt "#32026"
 msgid "What Did You Think?"
@@ -163,24 +155,24 @@ msgid "Unrate this episode"
 msgstr "Poista jakson arvio"
 
 msgctxt "#32040"
-msgid "Trakt - Rating submitted successfully"
-msgstr "Trakt - Arvion lähetys onnistui"
+msgid "ReTrak - Rating submitted successfully"
+msgstr "ReTrak - Arvion lähetys onnistui"
 
 msgctxt "#32041"
-msgid "Trakt - Already rated"
-msgstr "Trakt - Arvioitu aiemmin"
+msgid "ReTrak - Already rated"
+msgstr "ReTrak - Arvioitu aiemmin"
 
 msgctxt "#32042"
-msgid "Trakt - Unrated successfully"
-msgstr "Trakt - Arvion poisto onnistui"
+msgid "ReTrak - Unrated successfully"
+msgstr "ReTrak - Arvion poisto onnistui"
 
 msgctxt "#32043"
-msgid "Trakt - Already has the same rating"
-msgstr "Trakt - On jo sama arvio"
+msgid "ReTrak - Already has the same rating"
+msgstr "ReTrak - On jo sama arvio"
 
 msgctxt "#32044"
-msgid "Trakt - Problem submitting rating"
-msgstr "Trakt - Ongelma lähetettäessä arviota"
+msgid "ReTrak - Problem submitting rating"
+msgstr "ReTrak - Ongelma lähetettäessä arviota"
 
 msgctxt "#32045"
 msgid "Synchronize"
@@ -191,32 +183,32 @@ msgid "Movies"
 msgstr "Elokuvat"
 
 msgctxt "#32047"
-msgid "Add new movies to Trakt collection"
-msgstr "Lisää uudet elokuvat Trakt-kokoelmaan"
+msgid "Add new movies to ReTrak collection"
+msgstr "Lisää uudet elokuvat ReTrak-kokoelmaan"
 
 msgctxt "#32048"
-msgid "Add watched movies to Trakt history"
-msgstr "Lisää katsotut elokuvat Trakt-historiaan"
+msgid "Add watched movies to ReTrak history"
+msgstr "Lisää katsotut elokuvat ReTrak-historiaan"
 
 msgctxt "#32049"
-msgid "Mark movies from Trakt history as watched in Kodi"
-msgstr "Merkitse Trakt-historian elokuvat katsotuiksi Kodissa"
+msgid "Mark movies from ReTrak history as watched in Kodi"
+msgstr "Merkitse ReTrak-historian elokuvat katsotuiksi Kodissa"
 
 msgctxt "#32050"
 msgid "TV Episodes"
 msgstr "Sarjojen jaksot"
 
 msgctxt "#32051"
-msgid "Add new TV episodes to Trakt collection"
-msgstr "Lisää uudet jaksot Trakt-kokoelmaan"
+msgid "Add new TV episodes to ReTrak collection"
+msgstr "Lisää uudet jaksot ReTrak-kokoelmaan"
 
 msgctxt "#32052"
-msgid "Add watched TV episodes to Trakt history"
-msgstr "Lisää katsotut jaksot Trakt-historiaan"
+msgid "Add watched TV episodes to ReTrak history"
+msgstr "Lisää katsotut jaksot ReTrak-historiaan"
 
 msgctxt "#32053"
-msgid "Mark TV episodes from Trakt history as watched in Kodi"
-msgstr "Merkitse Trakt-historian jaksot katsotuiksi Kodissa"
+msgid "Mark TV episodes from ReTrak history as watched in Kodi"
+msgstr "Merkitse ReTrak-historian jaksot katsotuiksi Kodissa"
 
 msgctxt "#32054"
 msgid "Service"
@@ -231,12 +223,12 @@ msgid "Show sync notifications"
 msgstr "Ilmoita synkronoinnista"
 
 msgctxt "#32057"
-msgid "Remove deleted movies from Trakt collection"
-msgstr "Poista poistetut elokuvat Trakt-kokoelmasta"
+msgid "Remove deleted movies from ReTrak collection"
+msgstr "Poista poistetut elokuvat ReTrak-kokoelmasta"
 
 msgctxt "#32058"
-msgid "Remove deleted TV episodes from Trakt collection"
-msgstr "Poista poistetut jaksot Trakt-kokoelmasta"
+msgid "Remove deleted TV episodes from ReTrak collection"
+msgstr "Poista poistetut jaksot ReTrak-kokoelmasta"
 
 msgctxt "#32060"
 msgid "Hide notifications during playback"
@@ -251,12 +243,12 @@ msgid "Sync complete"
 msgstr "Synkronointi on valmis"
 
 msgctxt "#32063"
-msgid "%i movie(s) will be added to Trakt collection"
-msgstr "Trakt-kokoelmaan lisätään %i elokuvaa"
+msgid "%i movie(s) will be added to ReTrak collection"
+msgstr "ReTrak-kokoelmaan lisätään %i elokuvaa"
 
 msgctxt "#32064"
-msgid "%i movie playcount(s) will be updated on Trakt"
-msgstr "%i elokuvan katselukerrat päivitetään Traktiin"
+msgid "%i movie playcount(s) will be updated on ReTrak"
+msgstr "%i elokuvan katselukerrat päivitetään ReTrakiin"
 
 msgctxt "#32065"
 msgid "%i movie(s) playcount will be updated in Kodi"
@@ -267,32 +259,24 @@ msgid "Movie Sync Complete"
 msgstr "Elokuvien synkronointi on valmis"
 
 msgctxt "#32067"
-msgid "Going to add %i show(s) to Trakt collection"
-msgstr "%i sarjaa lisätään Trakt-kokoelmaan"
+msgid "Going to add %i show(s) to ReTrak collection"
+msgstr "%i sarjaa lisätään ReTrak-kokoelmaan"
 
 msgctxt "#32068"
-msgid "Checking for episodes missing from Trakt collection"
-msgstr "Tarkistetaan Trakt-kokoelmasta puuttuvia jaksoja"
-
-msgctxt "#32069"
-msgid "%i of %i show(s) have episodes added to Trakt collection"
-msgstr "%i/%i sarjan jaksoja lisätään Trakt-kokoelmaan"
+msgid "Checking for episodes missing from ReTrak collection"
+msgstr "Tarkistetaan ReTrak-kokoelmasta puuttuvia jaksoja"
 
 msgctxt "#32070"
 msgid "Going to update %i show(s) missing watched status"
 msgstr "Päivitetään %i sarjan puuttuvat katselutilat"
 
 msgctxt "#32071"
-msgid "Checking watched episodes on Trakt"
-msgstr "Tarkistetaan Traktin katsottuja jaksoja"
+msgid "Checking watched episodes on ReTrak"
+msgstr "Tarkistetaan ReTrakin katsottuja jaksoja"
 
 msgctxt "#32072"
 msgid "%i show(s) had missing watched status"
 msgstr "%i sarjan katselutilat puuttuivat"
-
-msgctxt "#32073"
-msgid "%i episodes are being updated"
-msgstr "%i jaksoa päivitetään"
 
 msgctxt "#32074"
 msgid "Checking watched episodes on Kodi"
@@ -303,16 +287,12 @@ msgid "Episode Sync Complete"
 msgstr "Jaksojen synkronointi on valmis"
 
 msgctxt "#32076"
-msgid "%i movie(s) will be removed from Trakt collection"
-msgstr "%i elokuvaa poistetaan Trakt-kokoelmasta"
+msgid "%i movie(s) will be removed from ReTrak collection"
+msgstr "%i elokuvaa poistetaan ReTrak-kokoelmasta"
 
 msgctxt "#32077"
-msgid "Cleaning Trakt TV show collection"
-msgstr "Siivotaan Traktin sarjakokoelmaa"
-
-msgctxt "#32078"
-msgid "episodes are being removed"
-msgstr "jaksoa poistetaan"
+msgid "Cleaning ReTrak TV show collection"
+msgstr "Siivotaan ReTrakin sarjakokoelmaa"
 
 msgctxt "#32079"
 msgid "Loading movies from Kodi"
@@ -323,32 +303,28 @@ msgid "Movies loaded from Kodi"
 msgstr "Elokuvat ladattiin Kodista"
 
 msgctxt "#32081"
-msgid "Retrieving movie collection from Trakt"
-msgstr "Noudetaan elokuvakokoelmaa Traktista"
-
-msgctxt "#32082"
-msgid "Retrieving watched movies from Trakt"
-msgstr "Noudetaan katsottuja elokuvia Traktista"
+msgid "Retrieving movie collection from ReTrak"
+msgstr "Noudetaan elokuvakokoelmaa ReTrakista"
 
 msgctxt "#32083"
-msgid "Retrieved movie data from Trakt"
-msgstr "Elokuvien tiedot noudettiin Traktista"
+msgid "Retrieved movie data from ReTrak"
+msgstr "Elokuvien tiedot noudettiin ReTrakista"
 
 msgctxt "#32084"
-msgid "Trakt movie collection is up to date, no movies to add"
-msgstr "Traktin elokuvakokoelma on ajan tasalla, eikä lisättäviä elokuvia ole"
+msgid "ReTrak movie collection is up to date, no movies to add"
+msgstr "ReTrakin elokuvakokoelma on ajan tasalla, eikä lisättäviä elokuvia ole"
 
 msgctxt "#32085"
-msgid "%i movie(s) were added to your Trakt collection"
-msgstr "%i elokuvaa lisättiin Trakt-kokoelmaasi"
+msgid "%i movie(s) were added to your ReTrak collection"
+msgstr "%i elokuvaa lisättiin ReTrak-kokoelmaasi"
 
 msgctxt "#32086"
-msgid "Trakt movie playcounts are up to date"
-msgstr "Traktin elokuvien katselukerrat ovat ajantasalla"
+msgid "ReTrak movie playcounts are up to date"
+msgstr "ReTrakin elokuvien katselukerrat ovat ajantasalla"
 
 msgctxt "#32087"
-msgid "Playcounts updated for %i movie(s) on Trakt"
-msgstr "%i elokuvan katselukerrat päivitettiin Traktiin"
+msgid "Playcounts updated for %i movie(s) on ReTrak"
+msgstr "%i elokuvan katselukerrat päivitettiin ReTrakiin"
 
 msgctxt "#32088"
 msgid "Kodi movie playcounts are up to date"
@@ -363,16 +339,12 @@ msgid "Playcounts updated for %i movie(s) in Kodi"
 msgstr "%i elokuvan katselukerrat päivitettiin Kodiin"
 
 msgctxt "#32091"
-msgid "Trakt movie collection is up to date, no movies removed"
-msgstr "Traktin elokuvakokoelma on ajan tasalla, eikä elokuvia poistettu"
+msgid "ReTrak movie collection is up to date, no movies removed"
+msgstr "ReTrakin elokuvakokoelma on ajan tasalla, eikä elokuvia poistettu"
 
 msgctxt "#32092"
-msgid "%i movie(s) were removed from your Trakt collection"
-msgstr "%i elokuvaa poistettiin Trakt-kokoelmasta"
-
-msgctxt "#32093"
-msgid "Updating %i of %i movie playcount(s) on Trakt"
-msgstr "Päivitetään %i/%i elokuvan katselukerrat Traktiin"
+msgid "%i movie(s) were removed from your ReTrak collection"
+msgstr "%i elokuvaa poistettiin ReTrak-kokoelmasta"
 
 msgctxt "#32094"
 msgid "Loading episode data from Kodi"
@@ -395,36 +367,32 @@ msgid "Loaded episode data from Kodi"
 msgstr "Jaksot ladattiin Kodista"
 
 msgctxt "#32099"
-msgid "Loading episode data from Trakt"
-msgstr "Ladataan jaksoja Traktista"
+msgid "Loading episode data from ReTrak"
+msgstr "Ladataan jaksoja ReTrakista"
 
 msgctxt "#32100"
-msgid "Retrieving episode collection from Trakt"
-msgstr "Noudetaan jaksokokoelmaa Traktista"
+msgid "Retrieving episode collection from ReTrak"
+msgstr "Noudetaan jaksokokoelmaa ReTrakista"
 
 msgctxt "#32101"
-msgid "Retrieving watched episodes from Trakt"
-msgstr "Noudetaan katsottuja jaksoja Traktista"
-
-msgctxt "#32102"
-msgid "Parsing episode data %i of %i from Trakt"
-msgstr "Puretaan %i/%i jakson tietoja Traktista"
+msgid "Retrieving watched episodes from ReTrak"
+msgstr "Noudetaan katsottuja jaksoja ReTrakista"
 
 msgctxt "#32103"
-msgid "Retrieved episode data from Trakt"
-msgstr "Noudetaan jaksoja Traktista"
+msgid "Retrieved episode data from ReTrak"
+msgstr "Noudetaan jaksoja ReTrakista"
 
 msgctxt "#32104"
-msgid "Trakt episode collection is up to date, no episodes to add"
-msgstr "Traktin jaksokokoelma on ajan tasalla, eikä lisättäviä jaksoja ole"
+msgid "ReTrak episode collection is up to date, no episodes to add"
+msgstr "ReTrakin jaksokokoelma on ajan tasalla, eikä lisättäviä jaksoja ole"
 
 msgctxt "#32105"
-msgid "%i episode(s) were added to your Trakt collection"
-msgstr "%i jaksoa lisättiin Trakt-kokoelmaasi"
+msgid "%i episode(s) were added to your ReTrak collection"
+msgstr "%i jaksoa lisättiin ReTrak-kokoelmaasi"
 
 msgctxt "#32106"
-msgid "Trakt episode playcounts are up to date"
-msgstr "Traktin jaksojen katselukerrat ovat ajan tasalla"
+msgid "ReTrak episode playcounts are up to date"
+msgstr "ReTrakin jaksojen katselukerrat ovat ajan tasalla"
 
 msgctxt "#32107"
 msgid "Kodi episode playcounts are up to date"
@@ -439,24 +407,24 @@ msgid "Playcounts updated for %i show(s) in Kodi"
 msgstr "%i sarjan katselukerrat päivitettiin Kodiin"
 
 msgctxt "#32110"
-msgid "Trakt episode collection is clean, no episodes to remove"
-msgstr "Traktin jaksokokoelma on siivottu, eikä poistettavia jaksoja ole"
+msgid "ReTrak episode collection is clean, no episodes to remove"
+msgstr "ReTrakin jaksokokoelma on siivottu, eikä poistettavia jaksoja ole"
 
 msgctxt "#32111"
-msgid "%i episode(s) are being removed from your Trakt collection"
-msgstr "%i jaksoa poistetaan Trakt-kokoelmasta"
+msgid "%i episode(s) are being removed from your ReTrak collection"
+msgstr "%i jaksoa poistetaan ReTrak-kokoelmasta"
 
 msgctxt "#32112"
-msgid "%i episode(s) were removed from your Trakt collection"
-msgstr "%i jaksoa poistettiin Trakt-kokoelmasta"
+msgid "%i episode(s) were removed from your ReTrak collection"
+msgstr "%i jaksoa poistettiin ReTrak-kokoelmasta"
 
 msgctxt "#32113"
-msgid "Trakt - Marked as watched"
-msgstr "Trakt - Merkitty katsotuksi"
+msgid "ReTrak - Marked as watched"
+msgstr "ReTrak - Merkitty katsotuksi"
 
 msgctxt "#32114"
-msgid "Trakt - Failed marking as watched"
-msgstr "Trakt - Merkintä katsotuksi epäonnistui"
+msgid "ReTrak - Failed marking as watched"
+msgstr "ReTrak - Merkintä katsotuksi epäonnistui"
 
 msgctxt "#32115"
 msgid "%d episode(s) of '%s'"
@@ -475,36 +443,16 @@ msgid "Sync episode playback progress to Kodi"
 msgstr "Synkronoi jaksojen katseluvaiheet Kodiin"
 
 msgctxt "#32119"
-msgid "Retrieving episode playback progress from Trakt"
-msgstr "Noudetaan jaksojen katseluvaiheita Traktista"
-
-msgctxt "#32120"
-msgid "Parsing episode playback progress %i of %i from Trakt"
-msgstr "Puretaan %i/%i jakson katseluvaihetta Traktista"
-
-msgctxt "#32121"
-msgid "Retrieved episode playback progress from Trakt"
-msgstr "Jaksojen katseluvaiheet noudettiin Traktista"
+msgid "Retrieving episode playback progress from ReTrak"
+msgstr "Noudetaan jaksojen katseluvaiheita ReTrakista"
 
 msgctxt "#32122"
-msgid "Retrieving movie playback progress from Trakt"
-msgstr "Noudetaan elokuvien katseluvaiheita Traktista"
-
-msgctxt "#32123"
-msgid "Parsing movie playback progress %i of %i from Trakt"
-msgstr "Puretaan %i/%i elokuvan katseluvaihetta Traktista"
-
-msgctxt "#32124"
-msgid "Retrieved movie playback progress from Trakt"
-msgstr "Elokuvien katseluvaiheet noudettiin Traktista"
+msgid "Retrieving movie playback progress from ReTrak"
+msgstr "Noudetaan elokuvien katseluvaiheita ReTrakista"
 
 msgctxt "#32125"
 msgid "Kodi movie playback progress is up to date"
 msgstr "Kodin elokuvien katselutilanteet ovat ajan tasalla"
-
-msgctxt "#32126"
-msgid "%i movie(s) playback progress will be updated in Kodi"
-msgstr "%i elokuvan katseluvaihe päivitetään Kodiin"
 
 msgctxt "#32127"
 msgid "Updating %i of %i movie(s) playback progress in Kodi"
@@ -574,74 +522,21 @@ msgctxt "#32143"
 msgid "Synchronize library"
 msgstr "Synkronoi kirjasto"
 
-msgctxt "#32144"
-msgid "How do I authorize the trakt addon to access my trakt.tv account?"
-msgstr "Miten Trakt-lisäosalle myönnetään Trakt.tv-tilin käyttöoikeus?"
-
-msgctxt "#32147"
-msgid "Trakt.tv PIN Authorization Failed"
-msgstr "Trakt.tv PIN-valtuutus epäonnistui"
-
 msgctxt "#32149"
 msgid "Rate this Season"
 msgstr "Arvioi kausi"
-
-msgctxt "#32150"
-msgid "You will be reminded in 24 hours"
-msgstr "Saat muistutuksen vuorokauden sisällä"
-
-msgctxt "#32151"
-msgid "Use Addon Settings later if you change your mind"
-msgstr "Käytä lisäosan asetuksia myöhemmin, jos muutat mieltäsi"
-
-msgctxt "#32152"
-msgid "Trakt Authorization Complete"
-msgstr "Trakt-valtuutus on valmis"
-
-msgctxt "#32153"
-msgid "Trakt Account Authorization"
-msgstr "Trakt-tilin valtuutus"
-
-msgctxt "#32154"
-msgid "Authorize"
-msgstr "Valtuuta"
-
-msgctxt "#32155"
-msgid "Remind Me Later"
-msgstr "Muistuta myöhemmin"
-
-msgctxt "#32156"
-msgid "No Thanks"
-msgstr "Ei kiitos"
-
-msgctxt "#32157"
-msgid "Account Authorization"
-msgstr "Tilin valtuutus"
-
-# empty string with id 32158
-msgctxt "#32159"
-msgid "Visit {0} or scan the QR code."
-msgstr "Avaa {0} tai lue QR-koodi."
-
-msgctxt "#32162"
-msgid "The trakt addon CAN NOT be used without authorizing it to access your trakt.tv account."
-msgstr "Trakt-lisäosaa EI VOI käyttää myöntämättä sille Trakt.tv-tilin käyttöoikeutta."
-
-msgctxt "#32163"
-msgid "User"
-msgstr "Käyttäjä"
 
 msgctxt "#32164"
 msgid "Fallback to Title/Year matching if necessary"
 msgstr "Varmista tarvittaessa nimellä/vuodella"
 
 msgctxt "#32165"
-msgid "Trakt - Added to watchlist"
-msgstr "Trakt - Lisättiin katselulistalle"
+msgid "ReTrak - Added to watchlist"
+msgstr "ReTrak - Lisättiin katselulistalle"
 
 msgctxt "#32166"
-msgid "Trakt - Failed adding to watchlist"
-msgstr "Trakt - Lisäys katselulistalle epäonnistui"
+msgid "ReTrak - Failed adding to watchlist"
+msgstr "ReTrak - Lisäys katselulistalle epäonnistui"
 
 msgctxt "#32167"
 msgid "Offset scrobble start by X minutes"
@@ -654,10 +549,6 @@ msgstr "Synkronoi arviot"
 msgctxt "#32169"
 msgid "Kodi movie ratings are up to date"
 msgstr "Kodin elokuva-arviot ovat ajan tasalla"
-
-msgctxt "#32170"
-msgid "%i movie(s) ratings will be updated in Kodi"
-msgstr "%i elokuvan arviot päivitetään Kodiin"
 
 msgctxt "#32171"
 msgid "Updating %i of %i movie ratings in Kodi"
@@ -692,20 +583,20 @@ msgid "Ratings updated for %i show(s) in Kodi"
 msgstr "%i sarjan arviot päivitettiin Kodiin"
 
 msgctxt "#32179"
-msgid "Trakt movie ratings are up to date"
-msgstr "Traktin elokuva-arviot ovat ajan tasalla"
+msgid "ReTrak movie ratings are up to date"
+msgstr "ReTrakin elokuva-arviot ovat ajan tasalla"
 
 msgctxt "#32180"
-msgid "%i movie ratings will be updated on Trakt"
-msgstr "%i elokuvan arviota päivitetään Traktiin"
+msgid "%i movie ratings will be updated on ReTrak"
+msgstr "%i elokuvan arviota päivitetään ReTrakiin"
 
 msgctxt "#32181"
-msgid "Trakt show ratings are up to date"
-msgstr "Traktin sarja-arviot ovat ajan tasalla"
+msgid "ReTrak show ratings are up to date"
+msgstr "ReTrakin sarja-arviot ovat ajan tasalla"
 
 msgctxt "#32182"
-msgid "%i show ratings will be updated on Trakt"
-msgstr "%i sarjan arviota päivitetään Traktiin"
+msgid "%i show ratings will be updated on ReTrak"
+msgstr "%i sarjan arviota päivitetään ReTrakiin"
 
 msgctxt "#32183"
 msgid "Attempt to scrobble MythTV PVR recordings"
@@ -728,8 +619,8 @@ msgid "Override proxy"
 msgstr "Korvaa välityspalvelinasetus"
 
 msgctxt "#42187"
-msgid "Always enable a proxy, regardless of the kodi configuration. The default value is from the kodi configuration, but can be overriden below. The trakt plugin currently only supports HTTP or HTTPS proxies where kodi also supports SOCKS proxies."
-msgstr "Käytä välityspalvelinta aina, korvaten oletusarvoisesti käytettävät Kodin asetukset. Trakt-lisäosa tukee tällä hetkellä HTTP- ja HTTPS-välityspalvelimia, mutta Kodi tukee lisäksi myös SOCKS-välityspalvelimia."
+msgid "Always enable a proxy, regardless of the kodi configuration. The default value is from the kodi configuration, but can be overriden below. The ReTrak plugin currently only supports HTTP or HTTPS proxies where kodi also supports SOCKS proxies."
+msgstr "Käytä välityspalvelinta aina, korvaten oletusarvoisesti käytettävät Kodin asetukset. ReTrak-lisäosa tukee tällä hetkellä HTTP- ja HTTPS-välityspalvelimia, mutta Kodi tukee lisäksi myös SOCKS-välityspalvelimia."
 
 msgctxt "#32188"
 msgid "Proxy URI"
